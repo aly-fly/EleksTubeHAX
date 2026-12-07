@@ -99,4 +99,12 @@ void MQTTLoopFrequently();
 void MQTTLoopInFreeTime();
 void MQTTReportBackEverything(bool force);
 
+#ifdef COUNTDOWN_MODE
+// Countdown command from Home Assistant (countdown/set), processed in the main loop.
+extern char MQTTCommandCountdownMode[];
+extern uint32_t MQTTCommandCountdownMs;
+extern bool MQTTCommandCountdownReceived;
+void MQTTReportCountdown(bool force);
+#endif
+
 #endif /* MQTT_client_H_ */

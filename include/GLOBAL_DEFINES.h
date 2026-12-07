@@ -55,6 +55,11 @@
 #endif
 #endif // WEB_SETUP_PORTAL
 
+// The countdown mode is started from Home Assistant, so it needs the Home Assistant MQTT client.
+#if defined(COUNTDOWN_MODE) && !defined(MQTT_HOME_ASSISTANT)
+#error "COUNTDOWN_MODE needs MQTT_HOME_ASSISTANT (or the web setup build, which always enables it)."
+#endif
+
 #define VALUE(string) #string
 #define TO_LITERAL(string) VALUE(string)
 

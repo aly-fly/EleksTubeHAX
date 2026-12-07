@@ -154,6 +154,8 @@ Features:
   * Automatic time zone on/off and manual time zone offset (hours, quarter hour steps)
   * Night dimming on/off, night start hour, day start hour
   * Night screen brightness and night backlight intensity
+* **Alarm countdown mode** (optional, `COUNTDOWN_MODE`, see [Alarm countdown mode](#56515-alarm-countdown-mode-optional))
+  * Shows an alarm system's exit/entry delay as a countdown on the tubes, started from a Home Assistant automation
 
 ### 3.2 Clock specific features
 
@@ -1037,6 +1039,96 @@ Automation tips:
 - For external scripts, build topics exactly as documented to avoid mismatches after firmware updates.
 
 If you disable Home Assistant support (`MQTT_HOME_ASSISTANT` not defined), discovery messages are not sent, but plain MQTT state/command topics stay available (if `MQTT_PLAIN_ENABLED` is defined). See also next chapter.
+
+#### 5.6.5.1.5 Alarm countdown mode (optional)
+
+Shows an alarm system's exit delay (arming) or entry delay (pending) as a countdown on the clock. Home Assistant sends one start message; the clock then counts down on its own.
+
+* Tubes 2-5 show the remaining time as `MM:SS` with the current clock face.
+* Tubes 1 and 6 and the LED backlight pulse: amber for the exit delay, red for the entry delay. The pulse gets faster in three steps: above 30 s, 11-30 s and the last 10 s (exit 2.0 s / 1.0 s / 0.5 s per pulse, entry 1.2 s / 0.8 s / 0.5 s). The timing is one constants block at the top of `src/CountdownMode.cpp`.
+* The displays are switched on and run at full brightness while the countdown is shown, even at night.
+* The countdown ends by itself at 0 or on a `stop` message, and the clock goes back to exactly how it was: display on/off, brightness, backlight pattern/color/intensity and night dimming. A day/night change that happened during the countdown is applied right away.
+* Nothing is saved to flash (RAM only); a restart simply ends the countdown.
+* Any button press hides the countdown and shows the clock again (until the next start).
+* Display commands from Home Assistant received during the countdown (main light on/off, brightness, clock face) are applied when it ends. Home Assistant keeps seeing the display state from before the countdown.
+
+**Enable it**: the countdown mode is not compiled in by default, so clocks with little free flash are not affected. Uncomment it in your `_USER_DEFINES.h` and build the firmware yourself (see chapter 5.4):
+
+```c
+#define COUNTDOWN_MODE
+```
+
+It needs the Home Assistant MQTT client (`MQTT_HOME_ASSISTANT`, always enabled in the web setup build). It adds about 11 KB of flash.
+
+**MQTT topics** (`<device_id>` as described above, e.g. `elekstubeg2-a1b2c3`):
+
+| Topic | Direction | Payload |
+| ----- | --------- | ------- |
+| `elekstubehax/<device_id>/countdown/set` | to clock | `{"mode":"exit","seconds":60}`, `{"mode":"entry","seconds":30}` or `{"mode":"stop"}` |
+| `elekstubehax/<device_id>/countdown` | from clock | `{"active":true,"mode":"exit","seconds":42,"hidden":false}` |
+
+* `seconds` must be 1-600. Other values, unknown modes and invalid JSON are ignored (with a warning on the serial console).
+* Sending the same mode again only resyncs the clock if it is more than 1 s off; a different mode switches the look at once.
+* The status topic is published on every change (once per second while counting down). `hidden` is `true` if the countdown was hidden with a button.
+* Home Assistant gets a binary sensor **Countdown Active** (diagnostic entity) with `mode`, `seconds` and `hidden` as attributes.
+
+**Example automation** for a [Ring alarm via ring-mqtt](https://github.com/tsightler/ring-mqtt) (`exitSecondsLeft` / `entrySecondsLeft` attributes). Arming (exit delay) and pending (entry delay) start the countdown, every other alarm state stops it. Replace the alarm entity and `<device_id>` with yours:
+
+```yaml
+alias: Clock - Alarm countdown
+mode: queued
+triggers:
+  # ring-mqtt sets the state first and fills in the seconds a moment later,
+  # so trigger on the seconds attribute leaving 0.
+  - trigger: state
+    entity_id: alarm_control_panel.ring_alarm
+    attribute: exitSecondsLeft
+    from: 0
+    id: exit
+  - trigger: state
+    entity_id: alarm_control_panel.ring_alarm
+    attribute: entrySecondsLeft
+    from: 0
+    id: entry
+  - trigger: state
+    entity_id: alarm_control_panel.ring_alarm
+    to: [armed_away, armed_home, armed_night, disarmed, triggered]
+    id: stop
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: exit
+          - condition: state
+            entity_id: alarm_control_panel.ring_alarm
+            state: arming
+        sequence:
+          - action: mqtt.publish
+            data:
+              topic: elekstubehax/<device_id>/countdown/set
+              payload: "{{ {'mode': 'exit', 'seconds': trigger.to_state.attributes.exitSecondsLeft | int(0)} | to_json }}"
+      - conditions:
+          - condition: trigger
+            id: entry
+          - condition: state
+            entity_id: alarm_control_panel.ring_alarm
+            state: pending
+        sequence:
+          - action: mqtt.publish
+            data:
+              topic: elekstubehax/<device_id>/countdown/set
+              payload: "{{ {'mode': 'entry', 'seconds': trigger.to_state.attributes.entrySecondsLeft | int(0)} | to_json }}"
+      - conditions:
+          - condition: trigger
+            id: stop
+        sequence:
+          - action: mqtt.publish
+            data:
+              topic: elekstubehax/<device_id>/countdown/set
+              payload: '{"mode":"stop"}'
+```
+
+For other alarm systems, send the start message when the delay begins with the delay length in seconds, and `{"mode":"stop"}` when the alarm is armed, disarmed or triggered.
 
 #### 5.6.5.2 MQTT without Home Assistant
 

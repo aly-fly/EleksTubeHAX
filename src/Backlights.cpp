@@ -67,6 +67,16 @@ uint8_t Backlights::getEffectiveIntensity()
 
 void Backlights::loop()
 {
+#ifdef COUNTDOWN_MODE
+  if (override_active)
+  {
+    setBrightness(255);
+    fill(override_color);
+    show();
+    return; // clearOverride() re-initializes the pattern
+  }
+#endif
+
   //   enum patterns { dark, test, constant, rainbow, pulse, breath, num_patterns };
   if (off || config->pattern == dark)
   {
