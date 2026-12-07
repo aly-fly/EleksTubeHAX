@@ -135,6 +135,8 @@ bool MQTTCommandBackPatternReceived = false;
 
 uint16_t MQTTCommandBackColorPhase = -1;
 bool MQTTCommandBackColorPhaseReceived = false;
+uint8_t MQTTCommandBackSaturation = 100;
+bool MQTTCommandBackSaturationReceived = false;
 
 uint8_t MQTTCommandGraphic = -1;
 bool MQTTCommandGraphicReceived = false;
@@ -165,6 +167,7 @@ uint8_t MQTTStatusBackBrightness = 0;
 char MQTTStatusPattern[24] = "";
 char MQTTStatusBackPattern[24] = "";
 uint16_t MQTTStatusBackColorPhase = 0;
+uint8_t MQTTStatusBackSaturation = 100;
 uint8_t MQTTStatusGraphic = 0;
 uint8_t MQTTStatusMainGraphic = 0;
 uint8_t MQTTStatusPulseBpm = 0;
@@ -179,6 +182,7 @@ int LastSentBackBrightness = -1;
 char LastSentPattern[24] = "";
 char LastSentBackPattern[24] = "";
 int LastSentBackColorPhase = -1;
+int LastSentBackSaturation = -1;
 int LastSentGraphic = -1;
 int LastSentMainGraphic = -1;
 bool LastSentUseTwelveHours = false;
@@ -329,7 +333,7 @@ void MQTTReportState(bool forceUpdateEverything)
     }
   }
 
-  if (forceUpdateEverything || MQTTStatusBackPower != LastSentBackPowerState || MQTTStatusBackBrightness != LastSentBackBrightness || strcmp(MQTTStatusBackPattern, LastSentBackPattern) != 0 || MQTTStatusBackColorPhase != LastSentBackColorPhase || MQTTStatusPulseBpm != LastSentPulseBpm || MQTTStatusBreathBpm != LastSentBreathBpm || MQTTStatusRainbowSec != LastSentRainbowSec)
+  if (forceUpdateEverything || MQTTStatusBackPower != LastSentBackPowerState || MQTTStatusBackBrightness != LastSentBackBrightness || strcmp(MQTTStatusBackPattern, LastSentBackPattern) != 0 || MQTTStatusBackColorPhase != LastSentBackColorPhase || MQTTStatusBackSaturation != LastSentBackSaturation || MQTTStatusPulseBpm != LastSentPulseBpm || MQTTStatusBreathBpm != LastSentBreathBpm || MQTTStatusRainbowSec != LastSentRainbowSec)
   {
     JsonDocument state;
     state["state"] = MQTTStatusBackPower == 0 ? MQTT_STATE_OFF : MQTT_STATE_ON;
@@ -337,7 +341,7 @@ void MQTTReportState(bool forceUpdateEverything)
     state["effect"] = MQTTStatusBackPattern;
     state["color_mode"] = "hs";
     state["color"]["h"] = backlights.phaseToHue(MQTTStatusBackColorPhase);
-    state["color"]["s"] = 100.f;
+    state["color"]["s"] = MQTTStatusBackSaturation;
     state["pulse_bpm"] = MQTTStatusPulseBpm;
     state["beath_bpm"] = MQTTStatusBreathBpm;
     state["rainbow_sec"] = round1(MQTTStatusRainbowSec);
@@ -349,6 +353,7 @@ void MQTTReportState(bool forceUpdateEverything)
       strncpy(LastSentBackPattern, MQTTStatusBackPattern, sizeof(LastSentBackPattern) - 1);
       LastSentBackPattern[sizeof(LastSentBackPattern) - 1] = '\0';
       LastSentBackColorPhase = MQTTStatusBackColorPhase;
+      LastSentBackSaturation = MQTTStatusBackSaturation;
     }
   }
 
@@ -759,6 +764,12 @@ void MQTTCallback(char *topic, byte *payload, unsigned int length)
         {
           MQTTCommandBackColorPhase = backlights.hueToPhase(doc["color"]["h"]);
           MQTTCommandBackColorPhaseReceived = true;
+          if (doc["color"]["s"].is<float>()) // A payload without "s" leaves saturation unchanged.
+          {
+            float s = doc["color"]["s"];
+            MQTTCommandBackSaturation = uint8_t(round(constrain(s, 0.f, 100.f)));
+            MQTTCommandBackSaturationReceived = true;
+          }
         }
       }
       else
