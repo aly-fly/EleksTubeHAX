@@ -410,6 +410,7 @@ void loop()
       MQTTCommandPatternReceived ||
       MQTTCommandBackPatternReceived ||
       MQTTCommandBackColorPhaseReceived ||
+      MQTTCommandBackSaturationReceived ||
       MQTTCommandGraphicReceived ||
       MQTTCommandMainGraphicReceived ||
       MQTTCommandUseTwelveHoursReceived ||
@@ -541,6 +542,13 @@ void loop()
     backlights.setColorPhase(MQTTCommandBackColorPhase);
   }
 
+  if (MQTTCommandBackSaturationReceived)
+  {
+    MQTTCommandBackSaturationReceived = false;
+
+    backlights.setSaturation(MQTTCommandBackSaturation);
+  }
+
   if (MQTTCommandGraphicReceived)
   {
     MQTTCommandGraphicReceived = false;
@@ -598,6 +606,7 @@ void loop()
   strcpy(MQTTStatusBackPattern, backlights.getPatternStr().c_str());
   backlights.getPatternStr().toCharArray(MQTTStatusBackPattern, backlights.getPatternStr().length() + 1);
   MQTTStatusBackColorPhase = backlights.getColorPhase();
+  MQTTStatusBackSaturation = backlights.getSaturation();
   MQTTStatusGraphic = uclock.getActiveGraphicIdx();
   MQTTStatusMainGraphic = uclock.getActiveGraphicIdx();
   MQTTStatusUseTwelveHours = uclock.getTwelveHour();
@@ -728,6 +737,7 @@ void loop()
         if (menu_change != 0)
         {
           backlights.adjustColorPhase(menu_change * 16);
+          backlights.setSaturation(backlights.max_saturation); // Lets a white backlight get its color back without HA.
         }
         setupMenu();
         tfts.println("Color:");
