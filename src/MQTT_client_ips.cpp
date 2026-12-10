@@ -35,6 +35,7 @@
 #include "Clock.h"
 #include "TFTs.h"
 #include "SetupPortal.h"
+#include "CountdownMode.h"
 #ifdef MQTT_USE_TLS // For secure WiFi client
 #include <WiFiClientSecure.h>
 
@@ -90,6 +91,10 @@ static void extraReportState(bool force);
 extern uint32_t lastMQTTCommandExecuted;
 #endif
 
+#ifdef COUNTDOWN_MODE
+static bool countdownHandleCommand(const char *topic, byte *payload, unsigned int length);
+#endif
+
 uint32_t lastTimeSent = (uint32_t)(MQTT_REPORT_STATUS_EVERY_SEC * -1000);
 uint32_t LastTimeTriedToConnect = 0;
 
@@ -110,6 +115,9 @@ bool MQTTCommandStateReceived = false;
 #define TopicPulse "pulse_bpm"
 #define TopicBreath "breath_bpm"
 #define TopicRainbow "rainbow_duration"
+#ifdef COUNTDOWN_MODE
+#define TopicCountdown "countdown"
+#endif
 #endif
 
 bool MQTTCommandMainPower = true;
@@ -149,6 +157,12 @@ bool MQTTCommandBreathBpmReceived = false;
 
 float MQTTCommandRainbowSec = -1;
 bool MQTTCommandRainbowSecReceived = false;
+
+#ifdef COUNTDOWN_MODE
+char MQTTCommandCountdownMode[8] = ""; // "exit", "entry" or "stop"
+uint32_t MQTTCommandCountdownMs = 0;
+bool MQTTCommandCountdownReceived = false;
+#endif
 
 // Status to server for Home Assistant.
 bool MQTTStatusMainPower = true;
@@ -410,8 +424,89 @@ void MQTTReportState(bool forceUpdateEverything)
 #ifdef WEB_SETUP_PORTAL
   extraReportState(forceUpdateEverything);
 #endif
+#ifdef COUNTDOWN_MODE
+  MQTTReportCountdown(forceUpdateEverything);
+#endif
 #endif
 }
+
+#ifdef COUNTDOWN_MODE
+bool LastSentCountdownValid = false;
+bool LastSentCountdownActive = false;
+bool LastSentCountdownHidden = false;
+char LastSentCountdownMode[8] = "";
+uint16_t LastSentCountdownSeconds = 0;
+
+// Called from the main loop too, so the seconds keep flowing while the countdown is shown.
+void MQTTReportCountdown(bool force)
+{
+  if (!MQTTclient.connected())
+    return;
+  const bool active = countdown.isActive();
+  const bool hidden = countdown.isHidden();
+  const char *mode = countdown.getModeStr();
+  const uint16_t seconds = countdown.getSecondsLeft();
+  if (!force && LastSentCountdownValid && active == LastSentCountdownActive && hidden == LastSentCountdownHidden &&
+      seconds == LastSentCountdownSeconds && strcmp(mode, LastSentCountdownMode) == 0)
+    return;
+
+  JsonDocument state;
+  state["active"] = active;
+  state["mode"] = mode;
+  state["seconds"] = seconds;
+  state["hidden"] = hidden;
+
+  if (MQTTPublish(concat7_into(outbuf, MQTT_ROOT_TOPIC, "/", UniqueDeviceName, "/", TopicCountdown, "", ""), &state, MQTT_RETAIN_STATE_MESSAGES))
+  {
+    LastSentCountdownValid = true;
+    LastSentCountdownActive = active;
+    LastSentCountdownHidden = hidden;
+    LastSentCountdownSeconds = seconds;
+    strncpy(LastSentCountdownMode, mode, sizeof(LastSentCountdownMode) - 1);
+    LastSentCountdownMode[sizeof(LastSentCountdownMode) - 1] = '\0';
+  }
+}
+
+// countdown/set: {"mode":"exit"|"entry","seconds":N} or {"mode":"stop"}. Returns true if the topic was handled.
+static bool countdownHandleCommand(const char *topic, byte *payload, unsigned int length)
+{
+  if (strcmp(topic, concat7_into(outbuf, MQTT_ROOT_TOPIC, "/", UniqueDeviceName, "/", TopicCountdown, "/set", "")) != 0)
+    return false;
+
+  JsonDocument doc;
+  DeserializationError err = deserializeJson(doc, payload, length);
+  if (err)
+  {
+    Serial.print("WARNING: JSON error in countdown/set: ");
+    Serial.println(err.c_str());
+    return true;
+  }
+  const char *mode = doc["mode"].is<const char *>() ? doc["mode"].as<const char *>() : "";
+  if (strcmp(mode, "stop") == 0)
+  {
+    strcpy(MQTTCommandCountdownMode, "stop");
+    MQTTCommandCountdownMs = 0;
+    MQTTCommandCountdownReceived = true;
+  }
+  else if (strcmp(mode, "exit") == 0 || strcmp(mode, "entry") == 0)
+  {
+    float seconds = doc["seconds"].is<float>() ? doc["seconds"].as<float>() : 0.f;
+    if (!(seconds > 0.f) || seconds > COUNTDOWN_MAX_SEC)
+    {
+      Serial.printf("WARNING: countdown/set ignored, seconds must be 1..%d.\n", COUNTDOWN_MAX_SEC);
+      return true;
+    }
+    strcpy(MQTTCommandCountdownMode, mode);
+    MQTTCommandCountdownMs = uint32_t(lroundf(seconds * 1000.f));
+    MQTTCommandCountdownReceived = true;
+  }
+  else
+  {
+    Serial.printf("WARNING: countdown/set ignored, unknown mode: %s\n", mode);
+  }
+  return true;
+}
+#endif // COUNTDOWN_MODE
 
 #ifdef MQTT_USE_TLS
 bool loadCARootCert()
@@ -569,6 +664,10 @@ bool MQTTStart(bool restart)
 #ifdef WEB_SETUP_PORTAL
     extraSubscribe();
 #endif
+#ifdef COUNTDOWN_MODE
+    MQTTclient.subscribe(concat7_into(outbuf, MQTT_ROOT_TOPIC, "/", UniqueDeviceName, "/", TopicCountdown, "/set", ""));
+    LastSentCountdownValid = false; // report the countdown state again after a reconnect
+#endif
 #ifdef DEBUG_OUTPUT_MQTT
     Serial.println("DEBUG: subscribed to topics: ");
     Serial.printf("%s/%s/%s/set\n", MQTT_ROOT_TOPIC, UniqueDeviceName, TopicFront);
@@ -699,6 +798,12 @@ void MQTTCallback(char *topic, byte *payload, unsigned int length)
     if (extraHandleCommand(topic, payload, length))
     {
       return; // one of the setup build's own entities
+    }
+#endif
+#ifdef COUNTDOWN_MODE
+    if (countdownHandleCommand(topic, payload, length))
+    {
+      return;
     }
 #endif
     if (strcmp(topic, concat7_into(outbuf, MQTT_ROOT_TOPIC, "/", UniqueDeviceName, "/", TopicFront, "/set", "")) == 0) // Process "<root>/<device>/main/set"
@@ -1254,6 +1359,38 @@ bool MQTTReportDiscovery()
 #ifdef WEB_SETUP_PORTAL
   if (!extraReportDiscovery(discovery, DeviceNameForHA))
     return false;
+#endif
+
+#ifdef COUNTDOWN_MODE
+  // Countdown Active (alarm exit/entry delay shown on the clock). Read-only, so "diagnostic":
+  // Home Assistant does not allow the "config" category on binary sensors.
+  discovery.clear();
+  discovery["device"]["identifiers"][0] = UniqueDeviceName;
+  discovery["device"]["manufacturer"] = DEVICE_MANUFACTURER;
+  discovery["device"]["model"] = DEVICE_MODEL;
+  discovery["device"]["name"] = DeviceNameForHA;
+  discovery["device"]["sw_version"] = FIRMWARE_VERSION;
+  discovery["device"]["hw_version"] = DEVICE_HW_VERSION;
+  discovery["device"]["connections"][0][0] = "mac";
+  discovery["device"]["connections"][0][1] = WiFi.macAddress();
+  discovery["unique_id"] = concat7_into(outbuf, UniqueDeviceName, "_", TopicCountdown, "", "", "", "");
+  discovery["object_id"] = concat7_into(outbuf, UniqueDeviceName, "_", TopicCountdown, "", "", "", "");
+  discovery["availability_topic"] = concat7_into(outbuf, MQTT_ROOT_TOPIC, "/", UniqueDeviceName, "/", MQTT_ALIVE_TOPIC, "", "");
+  discovery["entity_category"] = "diagnostic";
+  discovery["name"] = "Countdown Active";
+  discovery["icon"] = "mdi:timer-alert-outline";
+  discovery["state_topic"] = concat7_into(outbuf, MQTT_ROOT_TOPIC, "/", UniqueDeviceName, "/", TopicCountdown, "", "");
+  discovery["json_attributes_topic"] = concat7_into(outbuf, MQTT_ROOT_TOPIC, "/", UniqueDeviceName, "/", TopicCountdown, "", "");
+  discovery["value_template"] = "{{ 'ON' if value_json.active else 'OFF' }}";
+  discovery["payload_on"] = "ON";
+  discovery["payload_off"] = "OFF";
+
+  {
+    char configTopic[128]; // outbuf is too small for this topic with a long device name
+    delay(150);
+    if (!MQTTPublish(concat7_into(configTopic, "homeassistant/binary_sensor/", UniqueDeviceName, "/", TopicCountdown, "/config", "", ""), &discovery, MQTT_HOME_ASSISTANT_RETAIN_DISCOVERY_MESSAGES))
+      return false;
+  }
 #endif
 
   discovery.clear();
