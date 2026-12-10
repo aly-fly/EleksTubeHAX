@@ -315,24 +315,8 @@ int8_t TFTs::CountNumberOfClockFaces()
 bool TFTs::LoadImageIntoBuffer(uint8_t file_index)
 {
   uint32_t StartTime = millis();
-  if (!BeginImageLoad(file_index))
-    return (false);
-  while (!ContinueImageLoad(UINT32_MAX))
-    ;
-#ifdef DEBUG_OUTPUT_IMAGES
-  Serial.print("img load time: ");
-  Serial.println(millis() - StartTime);
-#endif
-  return (FileInBuffer == file_index);
-}
 
-// Incremental BMP loading: BeginImageLoad() reads the header and palette, ContinueImageLoad() decodes
-// rows until its time budget is spent. Lets the countdown animate while a digit image loads.
-bool TFTs::BeginImageLoad(uint8_t file_index)
-{
-  CancelImageLoad();
-  FileInBuffer = 255; // the buffer is overwritten from here on
-
+  fs::File bmpFS;
   // Filenames are no bigger than "255.bmp\0"
   char filename[10];
   sprintf(filename, "/%d.bmp", file_index);
@@ -343,8 +327,8 @@ bool TFTs::BeginImageLoad(uint8_t file_index)
 #endif
 
   // Open requested file on SD card
-  loadFile = LittleFS.open(filename, "r");
-  if (!loadFile)
+  bmpFS = LittleFS.open(filename, "r");
+  if (!bmpFS)
   {
     Serial.print("File not found: ");
     Serial.println(filename);
@@ -352,17 +336,18 @@ bool TFTs::BeginImageLoad(uint8_t file_index)
   }
 
   uint32_t seekOffset, headerSize, paletteSize = 0;
-  int16_t w, h;
+  int16_t w, h, row, col;
+  uint16_t r, g, b, bitDepth;
 
   // black background - clear whole buffer
   memset(UnpackedImageBuffer, '\0', sizeof(UnpackedImageBuffer));
 
-  uint16_t magic = read16(loadFile);
+  uint16_t magic = read16(bmpFS);
   if (magic == 0xFFFF)
   {
     Serial.print("Can't openfile. Make sure you upload the LittleFS image with BMPs. : ");
     Serial.println(filename);
-    loadFile.close();
+    bmpFS.close();
     return (false);
   }
 
@@ -370,18 +355,18 @@ bool TFTs::BeginImageLoad(uint8_t file_index)
   {
     Serial.print("File not a BMP. Magic: ");
     Serial.println(magic);
-    loadFile.close();
+    bmpFS.close();
     return (false);
   }
 
-  read32(loadFile);              // filesize in bytes
-  read32(loadFile);              // reserved
-  seekOffset = read32(loadFile); // start of bitmap
-  headerSize = read32(loadFile); // header size
-  w = read32(loadFile);          // width
-  h = read32(loadFile);          // height
-  read16(loadFile);              // color planes (must be 1)
-  loadBitDepth = read16(loadFile);
+  read32(bmpFS);              // filesize in bytes
+  read32(bmpFS);              // reserved
+  seekOffset = read32(bmpFS); // start of bitmap
+  headerSize = read32(bmpFS); // header size
+  w = read32(bmpFS);          // width
+  h = read32(bmpFS);          // height
+  read16(bmpFS);              // color planes (must be 1)
+  bitDepth = read16(bmpFS);
 
   // center image on the display
   int16_t x = (TFT_WIDTH - w) / 2;
@@ -393,7 +378,7 @@ bool TFTs::BeginImageLoad(uint8_t file_index)
   Serial.print(", ");
   Serial.print(h);
   Serial.print(", ");
-  Serial.println(loadBitDepth);
+  Serial.println(bitDepth);
   Serial.print(" dimming: ");
   Serial.println(dimming);
   Serial.print(" offset x, y: ");
@@ -401,63 +386,44 @@ bool TFTs::BeginImageLoad(uint8_t file_index)
   Serial.print(", ");
   Serial.println(y);
 #endif
-  if (read32(loadFile) != 0 || (loadBitDepth != 24 && loadBitDepth != 1 && loadBitDepth != 4 && loadBitDepth != 8))
+  if (read32(bmpFS) != 0 || (bitDepth != 24 && bitDepth != 1 && bitDepth != 4 && bitDepth != 8))
   {
     Serial.println("BMP format not recognized.");
-    loadFile.close();
-    return (false);
-  }
-  if (w <= 0 || h <= 0 || w > TFT_WIDTH || h > TFT_HEIGHT)
-  {
-    Serial.println("BMP size not supported.");
-    loadFile.close();
+    bmpFS.close();
     return (false);
   }
 
-  if (loadBitDepth <= 8) // 1,4,8 bit bitmap: read color palette
+  uint32_t palette[256];
+  if (bitDepth <= 8) // 1,4,8 bit bitmap: read color palette
   {
-    read32(loadFile);
-    read32(loadFile);
-    read32(loadFile); // size, w resolution, h resolution
-    paletteSize = read32(loadFile);
-    if (paletteSize == 0 || paletteSize > 256)
-      paletteSize = pow(2, loadBitDepth); // if 0, size is 2^bitDepth
-    loadFile.seek(14 + headerSize);        // start of color palette
+    read32(bmpFS);
+    read32(bmpFS);
+    read32(bmpFS); // size, w resolution, h resolution
+    paletteSize = read32(bmpFS);
+    if (paletteSize == 0)
+      paletteSize = pow(2, bitDepth); // if 0, size is 2^bitDepth
+    bmpFS.seek(14 + headerSize);      // start of color palette
     for (uint16_t i = 0; i < paletteSize; i++)
     {
-      loadPalette[i] = read32(loadFile);
+      palette[i] = read32(bmpFS);
     }
   }
 
-  loadFile.seek(seekOffset);
+  bmpFS.seek(seekOffset);
 
-  loadW = w;
-  loadX = x;
-  loadY = y;
-  loadRow = h - 1; // row is decremented as the BMP image is drawn bottom up
-  loadLineSize = ((loadBitDepth * w + 31) >> 5) * 4;
-  loadFileIndex = file_index;
-  return (true);
-}
+  uint32_t lineSize = ((bitDepth * w + 31) >> 5) * 4;
+  uint8_t lineBuffer[lineSize];
 
-bool TFTs::ContinueImageLoad(uint32_t budget_ms)
-{
-  if (!loadFile)
-    return (true); // nothing in progress
-
-  uint32_t StartTime = millis();
-  uint8_t lineBuffer[loadLineSize];
-  uint16_t r, g, b;
-
-  while (loadRow >= 0)
+  // row is decremented as the BMP image is drawn bottom up
+  for (row = h - 1; row >= 0; row--)
   {
-    loadFile.read(lineBuffer, loadLineSize);
+    bmpFS.read(lineBuffer, sizeof(lineBuffer));
     uint8_t *bptr = lineBuffer;
 
     // Convert 24 to 16 bit colours while copying to output buffer.
-    for (int16_t col = 0; col < loadW; col++)
+    for (col = 0; col < w; col++)
     {
-      if (loadBitDepth == 24)
+      if (bitDepth == 24)
       {
         b = *bptr++;
         g = *bptr++;
@@ -466,19 +432,19 @@ bool TFTs::ContinueImageLoad(uint32_t budget_ms)
       else
       {
         uint32_t c = 0;
-        if (loadBitDepth == 8)
+        if (bitDepth == 8)
         {
-          c = loadPalette[*bptr++];
+          c = palette[*bptr++];
         }
-        else if (loadBitDepth == 4)
+        else if (bitDepth == 4)
         {
-          c = loadPalette[(*bptr >> ((col & 0x01) ? 0 : 4)) & 0x0F];
+          c = palette[(*bptr >> ((col & 0x01) ? 0 : 4)) & 0x0F];
           if (col & 0x01)
             bptr++;
         }
         else
         { // bitDepth == 1
-          c = loadPalette[(*bptr >> (7 - (col & 0x07))) & 0x01];
+          c = palette[(*bptr >> (7 - (col & 0x07))) & 0x01];
           if ((col & 0x07) == 0x07)
             bptr++;
         }
@@ -495,25 +461,21 @@ bool TFTs::ContinueImageLoad(uint32_t budget_ms)
       } // dimming
 #endif
 
-      UnpackedImageBuffer[loadRow + loadY][col + loadX] = color;
+      UnpackedImageBuffer[row + y][col + x] = color;
     } // col
-    loadRow--;
-
-    if (loadRow >= 0 && (millis() - StartTime) >= budget_ms)
-      return (false);
   } // row
+  FileInBuffer = file_index;
 
-  FileInBuffer = loadFileIndex;
-  loadFile.close();
+  bmpFS.close();
+#ifdef DEBUG_OUTPUT_IMAGES
+  Serial.print("img load time: ");
+  Serial.println(millis() - StartTime);
+#endif
   return (true);
 }
 #endif
 
 #ifdef USE_CLK_FILES
-
-// CLK files load in one go; the incremental API just wraps the blocking loader.
-bool TFTs::BeginImageLoad(uint8_t file_index) { return LoadImageIntoBuffer(file_index); }
-bool TFTs::ContinueImageLoad(uint32_t budget_ms) { return (true); }
 
 int8_t TFTs::CountNumberOfClockFaces()
 {
@@ -678,30 +640,6 @@ void TFTs::DrawImage(uint8_t file_index)
   Serial.print("img transfer time: ");
   Serial.println(millis() - StartTime);
 #endif
-}
-
-void TFTs::CancelImageLoad()
-{
-#ifndef USE_CLK_FILES
-  if (loadFile)
-  {
-    loadFile.close();
-    FileInBuffer = 255; // buffer only partially decoded
-  }
-#endif
-}
-
-// Push rows [first_row, first_row + rows) of the image buffer to the currently selected display(s).
-void TFTs::PushBufferRows(uint16_t first_row, uint16_t rows)
-{
-  if (first_row >= TFT_HEIGHT)
-    return;
-  if (first_row + rows > TFT_HEIGHT)
-    rows = TFT_HEIGHT - first_row;
-  bool oldSwapBytes = getSwapBytes();
-  setSwapBytes(true);
-  pushImage(0, first_row, TFT_WIDTH, rows, &UnpackedImageBuffer[first_row][0]);
-  setSwapBytes(oldSwapBytes);
 }
 
 // These read 16- and 32-bit types from the SD card file.

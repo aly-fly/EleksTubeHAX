@@ -72,17 +72,11 @@ private:
 
   // Digits on tubes 2-5, in drawing priority: S ones, S tens, M ones, M tens.
   uint8_t _shown[4];
-  int8_t _job = -1; // index into _shown being drawn, -1 = none
-  uint8_t _jobValue = 0;
-  bool _jobPushing = false;
-  uint16_t _pushRow = 0;
-  uint8_t _loadingFile = 255;
 
   void show();
   void restore();
   void end(const char *reason);
-  void drawDigits(uint16_t seconds_left, uint32_t budget_ms);
-  int8_t loadImage(uint8_t file_index, uint32_t budget_ms);
+  void drawDigit(uint16_t seconds_left);
   void selectTube(uint8_t digit);
   void fillOuterTubes(uint16_t color);
 };

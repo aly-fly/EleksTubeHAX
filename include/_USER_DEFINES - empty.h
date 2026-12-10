@@ -107,6 +107,6 @@
 // Example CA cert (Let's Encrypt CA cert) can be found in the 'data - other graphics' subfolder in the root of this repo
 
 // ************* Countdown mode (Home Assistant only) *************
-// #define COUNTDOWN_MODE // Uncomment to show an alarm exit/entry delay countdown sent from Home Assistant on the clock (see README). Needs MQTT_HOME_ASSISTANT. Adds about 11 KB of flash.
+// #define COUNTDOWN_MODE // Uncomment to show an alarm exit/entry delay countdown sent from Home Assistant on the clock (see README). Needs MQTT_HOME_ASSISTANT. Adds about 10 KB of flash.
 
 #endif // USER_DEFINES_H_

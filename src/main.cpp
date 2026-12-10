@@ -1026,8 +1026,7 @@ void loop()
   if (time_in_loop < 20)
   {
     // we have free time (loop run took under 20 ms), spend it for loading next image into buffer
-    if (!countdownShowing()) // the countdown loads its images in slices itself
-      tfts.LoadNextImage();
+    tfts.LoadNextImage();
 
     // Do we still have extra time? -> normally not in the same loop where image loading was done, but in the next loops
     time_in_loop = millis() - millis_at_top;

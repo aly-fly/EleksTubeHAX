@@ -1058,7 +1058,7 @@ Shows an alarm system's exit delay (arming) or entry delay (pending) as a countd
 #define COUNTDOWN_MODE
 ```
 
-It needs the Home Assistant MQTT client (`MQTT_HOME_ASSISTANT`, always enabled in the web setup build). It adds about 11 KB of flash.
+It needs the Home Assistant MQTT client (`MQTT_HOME_ASSISTANT`, always enabled in the web setup build). It adds about 10 KB of flash.
 
 **MQTT topics** (`<device_id>` as described above, e.g. `elekstubeg2-a1b2c3`):
 
