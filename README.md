@@ -154,6 +154,10 @@ Features:
   * Automatic time zone on/off and manual time zone offset (hours, quarter hour steps)
   * Night dimming on/off, night start hour, day start hour
   * Night screen brightness and night backlight intensity
+* **Clock + values layout** (see [docs/VALUES_LAYOUT.md](docs/VALUES_LAYOUT.md))
+  * HH MM on displays 1-4, seconds (tens/ones) on display 5, two values from Home Assistant (e.g. outdoor and indoor temperature) on display 6
+  * Drawn with the digits of the active clock face; switch *Values layout*, text entities *Value 1 (top) entity* / *Value 2 (bottom) entity*
+* **Web OTA update** (MarvelTubes Mini): `http://<clock IP>/update`, see [docs/VALUES_LAYOUT.md](docs/VALUES_LAYOUT.md#web-ota-update)
 
 ### 3.2 Clock specific features
 

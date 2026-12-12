@@ -34,6 +34,7 @@
 #include "Backlights.h"
 #include "Clock.h"
 #include "TFTs.h"
+#include "DisplayValues.h"
 #include "SetupPortal.h"
 #ifdef MQTT_USE_TLS // For secure WiFi client
 #include <WiFiClientSecure.h>
@@ -49,6 +50,7 @@ extern char UniqueDeviceName[32];
 PubSubClient MQTTclient(espClient);
 
 // Functions for general MQTT handling.
+
 void MQTTCallback(char *topic, byte *payload, unsigned int length);
 void checkIfMQTTIsConnected();
 bool MQTTPublish(const char *Topic, const char *Message, const bool Retain);
@@ -296,6 +298,190 @@ bool MQTTPublish(const char *Topic, JsonDocument *Json, const bool Retain)
   }
 }
 
+#ifdef MQTT_HOME_ASSISTANT
+// ---------- Clock + values layout (display 5 seconds, display 6 two values) ----------
+static const char *TopicValues = "values";           // values:  {"top": 4.1, "bottom": "23.9"}
+static const char *TopicLayout = "values_layout";    // switch:  ON / OFF
+static const char *TopicTopEntity = "top_entity";    // text:    entity id shown in the top half
+static const char *TopicBottomEntity = "bottom_entity";
+static bool dvStateSent = false;
+static bool dvLastEnabled = false;
+static char dvLastTop[100] = "";
+static char dvLastBottom[100] = "";
+static char dvBuf[160];
+
+static const char *dvTopic(const char *key, const char *suffix)
+{
+  snprintf(dvBuf, sizeof(dvBuf), "%s/%s/%s%s", MQTT_ROOT_TOPIC, UniqueDeviceName, key, suffix);
+  return dvBuf;
+}
+
+static bool parseDisplayValue(JsonVariant v, float &out)
+{
+  if (v.is<float>() || v.is<int>() || v.is<long>())
+  {
+    out = v.as<float>();
+    return !isnan(out) && !isinf(out);
+  }
+  if (v.is<const char *>())
+  {
+    const char *s = v.as<const char *>();
+    char *end = nullptr;
+    out = strtof(s, &end);
+    return end != s && !isnan(out) && !isinf(out);
+  }
+  return false;
+}
+
+static void dvSubscribe()
+{
+  MQTTclient.subscribe(dvTopic(TopicValues, "/set"));
+  MQTTclient.subscribe(dvTopic(TopicLayout, "/set"));
+  MQTTclient.subscribe(dvTopic(TopicTopEntity, "/set"));
+  MQTTclient.subscribe(dvTopic(TopicBottomEntity, "/set"));
+  dvStateSent = false;
+}
+
+static void dvDeviceInfo(JsonDocument &discovery, const char *deviceName)
+{
+  discovery.clear();
+  discovery["device"]["identifiers"][0] = UniqueDeviceName;
+  discovery["device"]["manufacturer"] = DEVICE_MANUFACTURER;
+  discovery["device"]["model"] = DEVICE_MODEL;
+  discovery["device"]["name"] = deviceName;
+  discovery["device"]["sw_version"] = FIRMWARE_VERSION;
+  discovery["device"]["hw_version"] = DEVICE_HW_VERSION;
+  discovery["device"]["connections"][0][0] = "mac";
+  discovery["device"]["connections"][0][1] = WiFi.macAddress();
+  discovery["availability_topic"] = concat7_into(outbuf, MQTT_ROOT_TOPIC, "/", UniqueDeviceName, "/", MQTT_ALIVE_TOPIC, "", "");
+}
+
+static bool dvReportDiscovery(JsonDocument &discovery, const char *deviceName)
+{
+  char id[96];
+  char cfg[160];
+
+  dvDeviceInfo(discovery, deviceName);
+  snprintf(id, sizeof(id), "%s_%s", UniqueDeviceName, TopicLayout);
+  discovery["unique_id"] = id;
+  discovery["object_id"] = id;
+  discovery["name"] = "Values layout";
+  discovery["icon"] = "mdi:thermometer-lines";
+  discovery["state_topic"] = dvTopic(TopicLayout, "");
+  discovery["command_topic"] = dvTopic(TopicLayout, "/set");
+  discovery["payload_on"] = "ON";
+  discovery["payload_off"] = "OFF";
+  delay(150);
+  snprintf(cfg, sizeof(cfg), "homeassistant/switch/%s/%s/config", UniqueDeviceName, TopicLayout);
+  if (!MQTTPublish(cfg, &discovery, MQTT_HOME_ASSISTANT_RETAIN_DISCOVERY_MESSAGES))
+    return false;
+
+  const char *keys[2] = {TopicTopEntity, TopicBottomEntity};
+  const char *names[2] = {"Value 1 (top) entity", "Value 2 (bottom) entity"}; // numbered: HA sorts the configuration entities by name
+  const char *icons[2] = {"mdi:format-vertical-align-top", "mdi:format-vertical-align-bottom"};
+  for (uint8_t i = 0; i < 2; i++)
+  {
+    dvDeviceInfo(discovery, deviceName);
+    snprintf(id, sizeof(id), "%s_%s", UniqueDeviceName, keys[i]);
+    discovery["unique_id"] = id;
+    discovery["object_id"] = id;
+    discovery["name"] = names[i];
+    discovery["icon"] = icons[i];
+    discovery["entity_category"] = "config";
+    discovery["mode"] = "text";
+    discovery["max"] = 99;
+    discovery["state_topic"] = dvTopic(keys[i], "");
+    discovery["command_topic"] = dvTopic(keys[i], "/set");
+    delay(150);
+    snprintf(cfg, sizeof(cfg), "homeassistant/text/%s/%s/config", UniqueDeviceName, keys[i]);
+    if (!MQTTPublish(cfg, &discovery, MQTT_HOME_ASSISTANT_RETAIN_DISCOVERY_MESSAGES))
+      return false;
+  }
+  return true;
+}
+
+static void dvReportState(bool force)
+{
+  if (force || !dvStateSent || dvLastEnabled != dispvals.enabled)
+  {
+    if (MQTTPublish(dvTopic(TopicLayout, ""), dispvals.enabled ? MQTT_STATE_ON : MQTT_STATE_OFF, MQTT_RETAIN_STATE_MESSAGES))
+      dvLastEnabled = dispvals.enabled;
+  }
+  if (force || !dvStateSent || strcmp(dvLastTop, dispvals.topEntity) != 0)
+  {
+    if (MQTTPublish(dvTopic(TopicTopEntity, ""), dispvals.topEntity, MQTT_RETAIN_STATE_MESSAGES))
+      strlcpy(dvLastTop, dispvals.topEntity, sizeof(dvLastTop));
+  }
+  if (force || !dvStateSent || strcmp(dvLastBottom, dispvals.bottomEntity) != 0)
+  {
+    if (MQTTPublish(dvTopic(TopicBottomEntity, ""), dispvals.bottomEntity, MQTT_RETAIN_STATE_MESSAGES))
+      strlcpy(dvLastBottom, dispvals.bottomEntity, sizeof(dvLastBottom));
+  }
+  dvStateSent = true;
+}
+
+// Returns true if the topic belonged to the values layout.
+static bool dvHandleCommand(const char *topic, byte *payload, unsigned int length)
+{
+  if (strcmp(topic, dvTopic(TopicValues, "/set")) == 0)
+  {
+    if (length == 0)
+    {
+      tfts.clearDisplayValues();
+      return true;
+    }
+    JsonDocument doc;
+    DeserializationError err = deserializeJson(doc, payload, length);
+    if (err)
+    {
+      Serial.print("WARNING: JSON deserialization error in values/set: ");
+      Serial.println(err.c_str());
+      return true;
+    }
+    float top = 0, bottom = 0;
+    bool topValid = parseDisplayValue(doc["top"], top);
+    bool bottomValid = parseDisplayValue(doc["bottom"], bottom);
+    tfts.setDisplayValues(topValid, top, bottomValid, bottom);
+    return true;
+  }
+  if (strcmp(topic, dvTopic(TopicLayout, "/set")) == 0)
+  {
+    bool on = (length == 2 && memcmp(payload, "ON", 2) == 0);
+    bool off = (length == 3 && memcmp(payload, "OFF", 3) == 0);
+    if (on || off)
+    {
+      dispvals.enabled = on;
+      dispvals.save();
+      dvReportState(false);
+    }
+    return true;
+  }
+  char *target = nullptr;
+  if (strcmp(topic, dvTopic(TopicTopEntity, "/set")) == 0)
+    target = dispvals.topEntity;
+  else if (strcmp(topic, dvTopic(TopicBottomEntity, "/set")) == 0)
+    target = dispvals.bottomEntity;
+  if (target)
+  {
+    size_t n = min((size_t)length, sizeof(dispvals.topEntity) - 1);
+    memcpy(target, payload, n);
+    target[n] = '\0';
+    // trim spaces / newlines
+    while (n > 0 && isspace((unsigned char)target[n - 1]))
+      target[--n] = '\0';
+    char *start = target;
+    while (*start && isspace((unsigned char)*start))
+      start++;
+    if (start != target)
+      memmove(target, start, strlen(start) + 1);
+    dispvals.save();
+    dvReportState(false);
+    return true;
+  }
+  return false;
+}
+#endif // MQTT_HOME_ASSISTANT
+
 void MQTTReportState(bool forceUpdateEverything)
 {
 #ifdef MQTT_HOME_ASSISTANT
@@ -407,6 +593,7 @@ void MQTTReportState(bool forceUpdateEverything)
       LastSentRainbowSec = MQTTStatusRainbowSec;
     }
   }
+  dvReportState(forceUpdateEverything);
 #ifdef WEB_SETUP_PORTAL
   extraReportState(forceUpdateEverything);
 #endif
@@ -566,6 +753,7 @@ bool MQTTStart(bool restart)
     MQTTclient.subscribe(concat7_into(outbuf, MQTT_ROOT_TOPIC, "/", UniqueDeviceName, "/", TopicBreath, "/set", ""));
     MQTTclient.subscribe(concat7_into(outbuf, MQTT_ROOT_TOPIC, "/", UniqueDeviceName, "/", TopicPulse, "/set", ""));
     MQTTclient.subscribe(concat7_into(outbuf, MQTT_ROOT_TOPIC, "/", UniqueDeviceName, "/", TopicRainbow, "/set", ""));
+    dvSubscribe();
 #ifdef WEB_SETUP_PORTAL
     extraSubscribe();
 #endif
@@ -695,6 +883,10 @@ void MQTTCallback(char *topic, byte *payload, unsigned int length)
   }
   else // Process all other MQTT messages.
   {
+    if (dvHandleCommand(topic, payload, length)) // clock + values layout
+    {
+      return;
+    }
 #ifdef WEB_SETUP_PORTAL
     if (extraHandleCommand(topic, payload, length))
     {
@@ -1251,6 +1443,8 @@ bool MQTTReportDiscovery()
   if (!MQTTPublish(concat7_into(outbuf, "homeassistant/number/", UniqueDeviceName, "/", TopicRainbow, "/config", "", ""), &discovery, MQTT_HOME_ASSISTANT_RETAIN_DISCOVERY_MESSAGES))
     return false;
 
+  if (!dvReportDiscovery(discovery, DeviceNameForHA))
+    return false;
 #ifdef WEB_SETUP_PORTAL
   if (!extraReportDiscovery(discovery, DeviceNameForHA))
     return false;
