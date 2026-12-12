@@ -266,6 +266,7 @@ NTPClient Clock::ntpTimeClient(ntpUDP, NTP_SERVER, 0, NTP_UPDATE_INTERVAL);
 // Adaptive NTP sync variables
 uint32_t Clock::current_ntp_interval_ms = Clock::ntp_interval_initial_ms;
 uint8_t Clock::consecutive_failures = 0;
+bool Clock::ntp_ever_synced = false;
 uint8_t Clock::consecutive_successes = 0;
 
 void Clock::begin(StoredConfig::Config::Clock *config_)
@@ -420,6 +421,7 @@ uint8_t Clock::getHoursTens()
 // Adaptive NTP sync methods
 void Clock::handleNtpSuccess()
 {
+  ntp_ever_synced = true;
   consecutive_failures = 0;
   consecutive_successes++;
 
@@ -434,6 +436,20 @@ void Clock::handleNtpSuccess()
 void Clock::handleNtpFailure()
 {
   consecutive_successes = 0;
+
+  // Clocks without RTC (RtcGet() returns 0) have no time at all until the first NTP sync.
+  // Typical after a restart: WiFi is not up yet at the first attempt. Retry every 10 s instead of
+  // backing off to 10+ minutes, otherwise the clock stands still at 00:00 for that long.
+  if (!ntp_ever_synced && RtcGet() == 0)
+  {
+    if (current_ntp_interval_ms != ntp_interval_unsynced_ms)
+    {
+      current_ntp_interval_ms = ntp_interval_unsynced_ms;
+      setSyncInterval(current_ntp_interval_ms / 1000);
+    }
+    return;
+  }
+
   consecutive_failures++;
 
 #ifdef DEBUG_NTPClient

@@ -116,6 +116,7 @@ private:
   // Adaptive NTP sync intervals
   static uint32_t current_ntp_interval_ms;
   static uint8_t consecutive_failures;
+  static bool ntp_ever_synced; // false until the first successful NTP sync after boot
   static uint8_t consecutive_successes;
 
   // NTP interval constants (in milliseconds)
@@ -123,6 +124,7 @@ private:
   const static uint32_t ntp_interval_normal_ms = 1800000; // 30 min - normal operation
   const static uint32_t ntp_interval_stable_ms = 3600000; // 1 hour - stable operation
   const static uint32_t ntp_interval_error_ms = 600000;   // 10 min - after errors
+  const static uint32_t ntp_interval_unsynced_ms = 10000; // 10 s - no time at all yet (clock without RTC), retry quickly
   const static uint32_t ntp_interval_max_ms = 7200000;    // 2 hours - maximum interval
 };
 
