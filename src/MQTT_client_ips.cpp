@@ -79,7 +79,10 @@ bool loadCARootCert();
 #define MQTT_ROOT_TOPIC "elekstubehax"
 
 // Variables
-char outbuf[64];
+// Scratch buffer for building topics. Discovery topics like "homeassistant/switch/<device>/blank_zero_hours/config" reach
+// 68 characters with long device names (e.g. "marveltubes_mini-abcdef"); concat7_into() silently truncates to the buffer size,
+// which makes Home Assistant ignore the entity, so keep this comfortably large.
+char outbuf[128];
 
 #if defined(MQTT_HOME_ASSISTANT) && defined(WEB_SETUP_PORTAL)
 // Extra Home Assistant entities of the web setup build (timezone, night dimming).
