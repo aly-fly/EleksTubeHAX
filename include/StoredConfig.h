@@ -47,6 +47,9 @@ public:
       uint8_t breath_per_min;
       float rainbow_sec;
       uint8_t is_valid; // Write StoredConfig::valid here when valid data is loaded.
+      // Added later: these two bytes sit in what used to be tail padding, so older saved configs keep their layout.
+      uint8_t saturation;       // 0 (white) .. 100 (pure color)
+      uint8_t saturation_valid; // Write StoredConfig::valid here when saturation holds real data.
     } backlights;
 
     struct Clock
@@ -67,6 +70,9 @@ public:
   } config;
 
   const static uint8_t valid = 0x55; // neither 0x00 nor 0xFF, signaling loaded config isn't just default data.
+
+  // The config is saved as one blob, so growing Backlights would shift every field after it and corrupt saved configs.
+  static_assert(sizeof(Config::Backlights) == 16, "Backlights config layout changed - saved configs would no longer load");
 
 private:
   Preferences prefs;

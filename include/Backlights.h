@@ -84,7 +84,15 @@ public:
   }
   void adjustColorPhase(int16_t adj);
   uint16_t getColorPhase() { return config->color_phase; }
-  uint32_t getColor() { return phaseToColor(config->color_phase); }
+  uint32_t getColor() { return applySaturation(phaseToColor(config->color_phase)); }
+
+  // Used by Constant, Pulse and Breath. 100 = pure color, 0 = white.
+  void setSaturation(uint8_t saturation)
+  {
+    config->saturation = saturation > max_saturation ? max_saturation : saturation;
+    pattern_needs_init = true;
+  }
+  uint8_t getSaturation() { return config->saturation; }
 
   void setIntensity(uint8_t intensity);
   void adjustIntensity(int16_t adj);
@@ -108,9 +116,11 @@ public:
   uint32_t hueToPhase(float hue);
   float phaseToHue(uint32_t phase);
   uint8_t phaseToIntensity(uint16_t phase);
+  uint32_t applySaturation(uint32_t color);
 
   const uint16_t max_phase = 768;  // 256 up, 256 down, 256 off
   const uint8_t max_intensity = 8; // 0 to 7
+  const uint8_t max_saturation = 100;
 
 private:
   bool dimming = false;

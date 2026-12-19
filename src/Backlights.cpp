@@ -18,6 +18,12 @@ void Backlights::begin(StoredConfig::Config::Backlights *config_)
     setRainbowDuration(DEFAULT_BL_RAINBOW_DURATION_SEC);
     config->is_valid = StoredConfig::valid;
   }
+  if (config->saturation_valid != StoredConfig::valid || config->saturation > max_saturation)
+  {
+    // Config saved by a firmware without saturation support: keep everything else, default to pure colors.
+    setSaturation(max_saturation);
+    config->saturation_valid = StoredConfig::valid;
+  }
   off = false;
 }
 
@@ -84,7 +90,7 @@ void Backlights::loop()
   {
     if (pattern_needs_init)
     {
-      fill(phaseToColor(config->color_phase));
+      fill(getColor());
     }
     if (dimming)
     {
@@ -114,7 +120,7 @@ void Backlights::loop()
 
 void Backlights::pulsePattern()
 {
-  fill(phaseToColor(config->color_phase));
+  fill(getColor());
 
   float pulse_length_millis = (60.0f * 1000) / config->pulse_bpm;
   float val = 1 + abs(sin(2 * M_PI * millis() / pulse_length_millis)) * 254;
@@ -133,7 +139,7 @@ void Backlights::pulsePattern()
 
 void Backlights::breathPattern()
 {
-  fill(phaseToColor(config->color_phase));
+  fill(getColor());
 
   // https://sean.voisen.org/blog/2011/10/breathing-led-with-arduino/
   // Avoid a 0 value as it shuts off the LEDs and we have to re-initialize.
@@ -214,6 +220,24 @@ uint32_t Backlights::phaseToColor(uint16_t phase)
   uint8_t green = phaseToIntensity((phase + 256) % max_phase);
   uint8_t blue = phaseToIntensity((phase + 512) % max_phase);
   return (uint32_t(red) << 16 | uint32_t(green) << 8 | uint32_t(blue));
+}
+
+// Blend a color toward white: c + (255 - c) * (1 - saturation / 100) per channel.
+uint32_t Backlights::applySaturation(uint32_t color)
+{
+  uint8_t whiteness = max_saturation - config->saturation;
+  if (whiteness == 0)
+  {
+    return color;
+  }
+  uint32_t result = 0;
+  for (uint8_t shift = 0; shift <= 16; shift += 8)
+  {
+    uint8_t c = (color >> shift) & 0xFF;
+    c += ((255 - c) * whiteness + max_saturation / 2) / max_saturation;
+    result |= uint32_t(c) << shift;
+  }
+  return result;
 }
 
 uint32_t Backlights::hueToPhase(float hue)
