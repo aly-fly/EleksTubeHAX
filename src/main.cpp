@@ -633,8 +633,12 @@ void loop()
   for (uint8_t i = 0; holdDisplayCommands && i < COUNTDOWN_HELD_COMMANDS; i++)
     *countdownHeldCommands[i] = heldCommands[i]; // keep them queued until the countdown gives the displays back
 
-  // While the countdown is shown, report the display state that will be restored, so Home Assistant doesn't see it change.
-  MQTTStatusMainPower = countdown.isShowing() ? countdown.getSavedDisplayEnabled() : tfts.isEnabled();
+  // While the countdown is shown, report the display state that follows it: a queued command if there is one (else the
+  // switch in Home Assistant jumps back until the countdown ends), otherwise the state that will be restored.
+  if (countdown.isShowing())
+    MQTTStatusMainPower = MQTTCommandMainPowerReceived ? MQTTCommandMainPower : countdown.getSavedDisplayEnabled();
+  else
+    MQTTStatusMainPower = tfts.isEnabled();
 #else
   MQTTStatusMainPower = tfts.isEnabled();
 #endif
@@ -642,7 +646,10 @@ void loop()
   MQTTStatusState = (uclock.getActiveGraphicIdx() + 1) * 5; // 10
   MQTTStatusBrightness = backlights.getIntensity();
 #ifdef COUNTDOWN_MODE
-  MQTTStatusMainBrightness = countdown.isShowing() ? countdown.getSavedDimming() : tfts.dimming;
+  if (countdown.isShowing())
+    MQTTStatusMainBrightness = MQTTCommandMainBrightnessReceived ? MQTTCommandMainBrightness : countdown.getSavedDimming();
+  else
+    MQTTStatusMainBrightness = tfts.dimming;
 #else
   MQTTStatusMainBrightness = tfts.dimming;
 #endif
@@ -653,6 +660,10 @@ void loop()
   MQTTStatusBackColorPhase = backlights.getColorPhase();
   MQTTStatusGraphic = uclock.getActiveGraphicIdx();
   MQTTStatusMainGraphic = uclock.getActiveGraphicIdx();
+#ifdef COUNTDOWN_MODE
+  if (countdown.isShowing() && MQTTCommandMainGraphicReceived)
+    MQTTStatusMainGraphic = MQTTCommandMainGraphic;
+#endif
   MQTTStatusUseTwelveHours = uclock.getTwelveHour();
   MQTTStatusBlankZeroHours = uclock.getBlankHoursZero();
   MQTTStatusPulseBpm = backlights.getPulseRate();

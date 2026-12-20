@@ -1050,7 +1050,7 @@ Shows an alarm system's exit delay (arming) or entry delay (pending) as a countd
 * The countdown ends by itself at 0 or on a `stop` message, and the clock goes back to exactly how it was: display on/off, brightness, backlight pattern/color/intensity and night dimming. A day/night change that happened during the countdown is applied right away.
 * Nothing is saved to flash (RAM only); a restart simply ends the countdown.
 * Any button press hides the countdown and shows the clock again (until the next start).
-* Display commands from Home Assistant received during the countdown (main light on/off, brightness, clock face) are applied when it ends. Home Assistant keeps seeing the display state from before the countdown.
+* Display commands from Home Assistant received during the countdown (main light on/off, brightness, clock face) are applied when it ends. Until then Home Assistant shows the state the clock will have after the countdown.
 
 **Enable it**: the countdown mode is not compiled in by default, so clocks with little free flash are not affected. Uncomment it in your `_USER_DEFINES.h` and build the firmware yourself (see chapter 5.4):
 

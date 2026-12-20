@@ -134,9 +134,8 @@ void CountdownMode::show()
 
   for (uint8_t i = 0; i < 4; i++)
     _shown[i] = TFTs::blanked;
-  _phase = 0.5f;
-  _lastPhaseMillis = millis();
-  _lastFrameMillis = 0;
+  _startColorShown = false;
+  _pulsing = false;
   _redrawClock = false;
   _showing = true;
 }
@@ -176,10 +175,29 @@ void CountdownMode::loop()
 
   uint16_t seconds_left = getSecondsLeft();
 
-  // Pulse: the period follows the seconds left every frame (so a start or resync below a threshold
-  // gets the right tier at once), and the phase accumulates, so a tier change doesn't jump.
   bool entry = (_mode == entry_delay);
   uint32_t rgb = entry ? COUNTDOWN_ENTRY_RGB : COUNTDOWN_EXIT_RGB;
+
+  // Start: hold the full color until all four digits are drawn. Loading their images would make the pulse stutter.
+  if (!_pulsing)
+  {
+    _backlights->setOverride(rgb);
+    if (!_startColorShown)
+    {
+      fillOuterTubes(_tfts->color565(rgb >> 16, rgb >> 8, rgb));
+      _startColorShown = true;
+      return;
+    }
+    if (drawDigit(seconds_left))
+      return;
+    _pulsing = true;
+    _phase = 0.5f; // continue from the full intensity
+    _lastPhaseMillis = now;
+    _lastFrameMillis = now;
+  }
+
+  // Pulse: the period follows the seconds left every frame (so a start or resync below a threshold
+  // gets the right tier at once), and the phase accumulates, so a tier change doesn't jump.
   uint32_t period_ms;
   if (seconds_left <= COUNTDOWN_PULSE_FAST_AT_SEC)
     period_ms = entry ? COUNTDOWN_ENTRY_PERIOD_FAST_MS : COUNTDOWN_EXIT_PERIOD_FAST_MS;
@@ -200,8 +218,8 @@ void CountdownMode::loop()
 
   if (now - _lastFrameMillis >= COUNTDOWN_FRAME_MS)
   {
-    _lastFrameMillis = now;
     fillOuterTubes(_tfts->color565(r, g, b));
+    _lastFrameMillis = millis(); // after the fill, so a slow fill can't starve drawDigit()
     return; // digit drawing in the next loop keeps each loop short
   }
 
@@ -239,10 +257,11 @@ void CountdownMode::fillOuterTubes(uint16_t color)
 #endif
 }
 
-// Draws at most one changed digit per loop with the regular TFTs drawing path (setDigit() -> showDigit(),
-// using the preloaded image when there is one), so the pulse frames run between digits. The outer-tube
-// pulse pauses while a digit is drawn, like the backlight jitter of the normal clock when digits change.
-void CountdownMode::drawDigit(uint16_t seconds_left)
+// Draws at most one changed digit value per loop, on all tubes that need it (so its image is loaded only once),
+// with the regular TFTs drawing path (setDigit() -> showDigit(), using the preloaded image when there is one).
+// The pulse frames run between digits: the outer-tube pulse pauses while a digit is drawn, like the backlight
+// jitter of the normal clock when digits change. Returns false if there was nothing to draw.
+bool CountdownMode::drawDigit(uint16_t seconds_left)
 {
   uint8_t target[4] = {
       uint8_t(seconds_left % 10),
@@ -258,13 +277,19 @@ void CountdownMode::drawDigit(uint16_t seconds_left)
     // Tube 6 shows the pulse, so its stored digit is free: showDigit() preloads "seconds ones + 1",
     // which this makes the next countdown second (the main loop preloads it in its free time).
     _tfts->setDigit(SECONDS_ONES, (seconds_left + 8) % 10, TFTs::no);
+    for (uint8_t j = i; j < 4; j++)
+    {
+      if (_shown[j] == target[j] || target[j] != target[i])
+        continue;
 #ifdef CS_DIRECT_GPIO
-    _tfts->chip_select.disableAllCSPins(); // setDigit() only releases the previously selected tube
+      _tfts->chip_select.disableAllCSPins(); // setDigit() only releases the previously selected tube
 #endif
-    _tfts->setDigit(countdownTubes[i], target[i], TFTs::force);
-    _shown[i] = target[i];
-    return;
+      _tfts->setDigit(countdownTubes[j], target[j], TFTs::force);
+      _shown[j] = target[j];
+    }
+    return true;
   }
+  return false;
 }
 
 #endif // COUNTDOWN_MODE

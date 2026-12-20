@@ -66,7 +66,9 @@ private:
   uint8_t _savedDimming = 255;
 
   // Pulse.
-  float _phase = 0.5f; // 0..1, 0.5 = full intensity
+  bool _startColorShown = false; // outer tubes filled once with the full color after show()
+  bool _pulsing = false;         // starts when all four digits have been drawn once
+  float _phase = 0.5f;           // 0..1, 0.5 = full intensity
   uint32_t _lastPhaseMillis = 0;
   uint32_t _lastFrameMillis = 0;
 
@@ -76,7 +78,7 @@ private:
   void show();
   void restore();
   void end(const char *reason);
-  void drawDigit(uint16_t seconds_left);
+  bool drawDigit(uint16_t seconds_left); // returns false if there was nothing to draw
   void selectTube(uint8_t digit);
   void fillOuterTubes(uint16_t color);
 };
