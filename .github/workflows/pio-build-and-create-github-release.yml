@@ -203,6 +203,7 @@ jobs:
           | `MarvelTubes_Gen2` | MarvelTubes Gen2 (ESP32, 16MB) |
           | `MarvelTubesMini` | MarvelTubes Mini (ESP32-C3, small displays) |
           | `DEsign` | D'Esign clock (small displays) |
+          | `BeFunS` | BeFunS HG6 (ESP32, 8MB, small displays) |
 
           ### ⚠️ Pre-built firmware limitations
 
