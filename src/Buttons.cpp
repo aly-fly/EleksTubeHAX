@@ -25,6 +25,9 @@ void Button::begin()
 #ifdef CAPACITIVE_TOUCH_BUTTONS
   // capacitive touch pins: touchRead() uses the hardware touch peripheral directly,
   // no pinMode needed (and no pull-up makes sense on a touch ring).
+#ifdef TOUCH_THRESHOLD_PERCENT
+  calibrateTouch();
+#endif
 #else
   pinMode(bpin, INPUT_PULLUP); // pull-up: pin HIGH when idle, LOW when button pressed
 #endif
@@ -39,6 +42,24 @@ void Button::begin()
     button_state = idle;
   }
 }
+
+#ifdef TOUCH_THRESHOLD_PERCENT
+// Measure the idle level of the touch pad. Do not touch the pads while the clock starts.
+void Button::calibrateTouch()
+{
+  const uint8_t samples = 16;
+  uint32_t sum = 0;
+  touchRead(bpin); // first read after power-up can be off
+  for (uint8_t i = 0; i < samples; i++)
+  {
+    sum += touchRead(bpin);
+    delay(2);
+  }
+  touch_baseline = sum / samples;
+  Serial.printf("Touch pad GPIO%u: idle value %u, touched below %u\r\n", bpin, (unsigned)touch_baseline,
+                (unsigned)(touch_baseline * TOUCH_THRESHOLD_PERCENT / 100));
+}
+#endif // TOUCH_THRESHOLD_PERCENT
 
 void Button::loop()
 {

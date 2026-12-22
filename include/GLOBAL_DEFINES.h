@@ -71,6 +71,7 @@
 // #define HARDWARE_MARVELTUBES_CLOCK       // MarvelTubes clock with 16MB flash on PCB
 // #define HARDWARE_MARVELTUBESMINI_CLOCK   // MarvelTubes Mini clock with 4MB flash on PCB and ESP C3 Mini
 // #define HARDWARE_DESIGN_CLOCK            // D-Esign clock with ESP32 WROOM-32, small ST7735 80x160 displays, direct GPIO CS lines
+// #define HARDWARE_NEXTUBE_CLOCK           // Rotrics Nextube clock with ESP32-WROVER-E (16MB flash), small ST7735 80x160 displays, direct GPIO CS lines, touch pads
 
 // ************* ESP32-S3 IPSTube variant *************
 // The IPSTUBE_GEN3 PlatformIO environment passes -DIPSTUBE_GEN3. That board is an
@@ -142,14 +143,14 @@
 // Set CS_DIRECT_GPIO for all hardware variants that control each display CS line directly via GPIO
 // (as opposed to using a 74HC595 shift register or I/O expander).
 // Must be defined BEFORE the ACTIVATEDISPLAYS / DIGIT_CS_ACTIVE_LEVEL blocks below that depend on it!
-#if defined(HARDWARE_IPSTUBE_CLOCK) || defined(HARDWARE_MARVELTUBES_CLOCK) || defined(HARDWARE_MARVELTUBES_GEN2_CLOCK) || defined(HARDWARE_DESIGN_CLOCK)
+#if defined(HARDWARE_IPSTUBE_CLOCK) || defined(HARDWARE_MARVELTUBES_CLOCK) || defined(HARDWARE_MARVELTUBES_GEN2_CLOCK) || defined(HARDWARE_DESIGN_CLOCK) || defined(HARDWARE_NEXTUBE_CLOCK)
 #define CS_DIRECT_GPIO
 #endif
 
 // ************* General display size define *************
 // Set DISPLAY_SMALL for all hardware variants that use the small 80x160 ST7735 displays.
 // Used in main.cpp to select appropriate font sizes and layout for the smaller screens.
-#if defined(HARDWARE_MARVELTUBESMINI_CLOCK) || defined(HARDWARE_DESIGN_CLOCK)
+#if defined(HARDWARE_MARVELTUBESMINI_CLOCK) || defined(HARDWARE_DESIGN_CLOCK) || defined(HARDWARE_NEXTUBE_CLOCK)
 #define DISPLAY_SMALL
 #endif
 
@@ -998,5 +999,89 @@
 #define USER_SETUP_LOADED
 
 #endif // #ifdef HARDWARE_DESIGN_CLOCK
+
+/**************************
+ *    Rotrics Nextube     *
+ **************************/
+// Pinout taken from the open source Nextube-Remaster firmware (components/board/include/board_pins.h),
+// reverse engineered from the Nextube HW Rev 1.31 (2022/01/19) with ESP32-WROVER-E (16MB flash, 8MB PSRAM).
+#ifdef HARDWARE_NEXTUBE_CLOCK
+#define DEVICE_NAME "Nextube"
+#define DEVICE_MANUFACTURER "Rotrics"
+#define DEVICE_MODEL "Rotrics Nextube"
+#define DEVICE_HW_VERSION "1.31"
+
+// WS2812 (GRB) LEDs, one under each display.
+#define BACKLIGHTS_PIN (32)
+#define NUM_BACKLIGHT_LEDS (6)
+
+// Three capacitive touch pads on the top of the case (no mechanical buttons).
+// The idle value of the pads depends on the case and the surroundings, so a fixed threshold does not fit.
+// TOUCH_THRESHOLD_PERCENT: a pad counts as touched when touchRead() drops below this percentage of the
+// idle value measured at start-up (the Nextube-Remaster firmware uses the same 80% rule).
+#define CAPACITIVE_TOUCH_BUTTONS     // Use touchRead() instead of digitalRead() for buttons
+#define TOUCH_THRESHOLD_PERCENT (80) // touched = touchRead() < 80% of the idle baseline
+// Physical pad order on the case: GPIO4 left, GPIO2 middle, GPIO15 right (as in touch_input.c of Nextube-Remaster;
+// the comments in its board_pins.h swap left and middle). Mapped to the functions menu, minus, plus from left to right.
+#define BUTTON_LEFT_PIN (2)          // GPIO2  = TOUCH2 = middle pad -> minus (decrement), long press: exit menu / toggle displays
+#define BUTTON_MODE_PIN (4)          // GPIO4  = TOUCH0 = left pad   -> menu (next menu item)
+#define BUTTON_RIGHT_PIN (15)        // GPIO15 = TOUCH3 = right pad  -> plus (increment), long press: next menu item
+#define BUTTON_POWER_PIN (-1)        // No power button
+
+// I2C to PCF8563 RTC (address 0x51).
+#define RTC_SCL_PIN (22)
+#define RTC_SDA_PIN (23)
+
+// Not used by this firmware: audio DAC output to the amplifier on GPIO25 (GPIO26 is shared with LCD2 CS),
+// microphone on GPIO35 (ADC1_CH7), optional SHT30 sensor at I2C address 0x44.
+
+// Chip Select lines are directly connected GPIOs (no shift register, no I2C expander), see ChipSelect.cpp.
+#define CSSR_DATA_PIN (-1)  // No shift register
+#define CSSR_CLOCK_PIN (-1) // No shift register
+#define CSSR_LATCH_PIN (-1) // No shift register
+
+// GPIO19 drives the shared backlight (LEDA) of all displays, active LOW, PWM capable -> hardware dimming.
+#define TFT_ENABLE_PIN (19)
+#define TFT_PWM_CHANNEL 0       // Use PWM channel 0 for TFT dimming
+#define DIM_WITH_ENABLE_PIN_PWM // Enable hardware dimming with TFT_ENABLE_PIN
+#define DIM_SKIP_SOFTWARE_ALPHA // Hardware handles dimming; skip software alpha blending in image loader
+
+// Configure library \TFT_eSPI\User_Setup.h: ST7735 80x160 display.
+// Nextube-Remaster: MADCTL MY|MX|BGR, column offset 24, row offset 0, no inversion.
+#define ST7735_DRIVER       // ST7735 display controller
+#define ST7735_REDTAB160x80 // colstart=24, rowstart=0, MADCTL MX|MY in rotation 0
+
+#define TFT_WIDTH 80
+#define TFT_HEIGHT 160
+#define CGRAM_OFFSET // Apply colstart/rowstart offsets
+
+// SPI to displays: MOSI only, no MISO, no library CS (manually controlled via GPIOs for each display).
+#define TFT_SDA_READ
+#define TFT_MOSI (13) // SPI MOSI
+#define TFT_SCLK (12) // SPI Clock
+#define TFT_CS (-1)   // Chip Select: manually controlled via GPIO for each display (no library CS)
+#define TFT_DC (14)   // SPI Data/Command
+#define TFT_RST (27)  // Reset (wired to displays 4-6 only, displays 1-3 have RST tied to 3.3V; the init sequence starts with a software reset)
+
+// Color order: BGR (MADCTL 0xC8 in the Nextube-Remaster init sequence).
+#define TFT_RGB_ORDER TFT_BGR
+
+// Fonts to load for TFT.
+// #define LOAD_GLCD  // Font 1. Original Adafruit 8 pixel font needs ~1820 bytes in FLASH
+#define LOAD_FONT2 // Font 2. Small 16 pixel high font, needs ~353 bytes in FLASH
+// #define LOAD_FONT4 // Font 4. Medium 26 pixel high font, needs ~5848 bytes in FLASH, 96 characters
+#define SMOOTH_FONT // MUST REMAIN ACTIVE OTHERWISE BUTTON CONFIG IS CORRUPTED for some reason on some boards....
+
+// Nextube-Remaster runs the displays at 26 MHz (APB/3 = 26.67 MHz).
+#define SPI_FREQUENCY 27000000
+
+// Definitions for PWM frequency and resolution for TFT dimming.
+#define TFT_PWM_FREQ 20000   // PWM frequency for TFT dimming (Hz)
+#define TFT_PWM_RESOLUTION 8 // PWM resolution for TFT dimming (bits)
+
+// Force the TFT_eSPI library to not over-write all this
+#define USER_SETUP_LOADED
+
+#endif // #ifdef HARDWARE_NEXTUBE_CLOCK
 
 #endif /* GLOBAL_DEFINES_H_ */

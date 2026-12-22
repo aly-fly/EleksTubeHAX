@@ -42,6 +42,8 @@
 
 * **D'Esign Clock**
 
+* **Rotrics Nextube Clock**
+
 ##### Notes
 
 * **EleksTube IPS Clock** is the original model created by the inventor in 2021. There are now many similar designs and clones on the market with varying hardware modifications.
@@ -244,6 +246,31 @@ Note: See "Known problems/Limitations" for more info.
 * Clock face images are automatically rescaled to 80×160 px during the build process by a pre-build script (`script_prepare_mini_clockfaces.py`).
 
 * Uses a dedicated PlatformIO environment (`DEsign`) with the `partition_4MB.csv` layout.
+
+#### 3.2.6 Rotrics Nextube Clock
+
+* Clock by Rotrics with an **ESP32-WROVER-E** module (16 MB flash, 8 MB PSRAM - the PSRAM is not used) and 6× **ST7735 80×160 px** IPS TFT displays.
+
+* Pinout taken from the open source [Nextube-Remaster](https://github.com/MrToast99/Nextube-Remaster) firmware (HW Rev 1.31).
+
+* Chip select lines are direct GPIOs, the displays share one backlight line (GPIO19, active low) used for hardware PWM dimming.
+
+* **No physical buttons** — three capacitive touch pads. A pad counts as touched when its value drops below 80 % of the idle value measured at start-up, so do not touch the pads while the clock starts.
+
+* Touch pads from left to right: **menu**, **minus**, **plus**.
+
+  * A short tap on any pad opens the menu.
+  * Left pad (menu): next menu item.
+  * Middle pad (minus): short tap = decrease the value; long press = exit the menu, or toggle the displays on/off when the menu is closed.
+  * Right pad (plus): short tap = increase the value; long press = next menu item.
+
+* PCF8563 RTC on I2C (SDA GPIO23, SCL GPIO22).
+
+* Speaker, microphone and the optional SHT30 sensor are not used.
+
+* Clock face images are automatically rescaled to 80×160 px during the build process by a pre-build script (`script_prepare_mini_clockfaces.py`).
+
+* Uses a dedicated PlatformIO environment (`Nextube`) with the `partition_16MB.csv` layout (`esp32dev` board with 16 MB flash, DIO, 40 MHz).
 
 ## 4\. Quick Start - Backup and Pre-Build firmware images
 
@@ -458,7 +485,7 @@ Flash partition size settings are already configured in the following files.
 | --- | --- | --- | --- | --- |
 | `partition_4MB.csv` | EleksTube, EleksTube_Gen2, SI_HAI, Xunfeng, NovelLife, PunkCyber, MarvelTubesMini, DEsign | 4.0 MB | 1.2 MB | 2.8 MB |
 | `partition_8MB.csv` | IPSTube, IPSTube_Gen3 | 8.0 MB | 1.2 MB | 6.8 MB |
-| `partition_16MB.csv` | MarvelTubes, MarvelTubes Gen2 | 16.0 MB | 2.0 MB | 13.3 MB |
+| `partition_16MB.csv` | MarvelTubes, MarvelTubes Gen2, Nextube | 16.0 MB | 2.0 MB | 13.3 MB |
 
 No OTA partition, one app partition, one data partition as LittleFS to store the images of the clock faces.
 
@@ -606,7 +633,7 @@ Most clocks will go into to the download mode automatically, when PlatformIO is 
 
 #### 5.4.1 Step 1 - Compile the code and upload the firmware file (to the app partition)
 
-Compile the code via the "Build" command of PlatformIO extension for the clock environment you are using (e.g., EleksTube, EleksTube_Gen2, NovelLife, SI\_HAI, PunkCyber, IPSTube, IPSTube_Gen3, MarvelTubes, MarvelTubes_Gen2, MarvelTubesMini or DEsign) and upload the code via the "Upload" command in the matching environment for your clock.
+Compile the code via the "Build" command of PlatformIO extension for the clock environment you are using (e.g., EleksTube, EleksTube_Gen2, NovelLife, SI\_HAI, PunkCyber, IPSTube, IPSTube_Gen3, MarvelTubes, MarvelTubes_Gen2, MarvelTubesMini, DEsign or Nextube) and upload the code via the "Upload" command in the matching environment for your clock.
 
 ![PlatformIO Build](/docs/ImagesMD/PlatformIOBuild.png)
 
@@ -690,7 +717,7 @@ Second, it parses the currently selected partition CSV to discover the offsets, 
 
 #### 5.5.1.2 Clock face image resizing (`script_prepare_mini_clockfaces.py`)
 
-This pre-build script is automatically executed by PlatformIO before compiling for clock environments that use 80×160 px displays (currently **MarvelTubes Mini** and **D'Esign**). It converts the clock face images in the `data` directory from the standard 135×240 px format used by full-size clocks to the 80×160 px target resolution of the smaller displays.
+This pre-build script is automatically executed by PlatformIO before compiling for clock environments that use 80×160 px displays (currently **MarvelTubes Mini**, **D'Esign** and **Nextube**). It converts the clock face images in the `data` directory from the standard 135×240 px format used by full-size clocks to the 80×160 px target resolution of the smaller displays.
 
 **How it works:**
 
