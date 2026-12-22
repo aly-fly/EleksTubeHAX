@@ -297,7 +297,7 @@ int8_t TFTs::CountNumberOfClockFaces()
   char filename[10];
 
   Serial.print("Searching for BMP clock files... ");
-  found = 0;
+  found = 9;  // all faces present unless a gap is found below  - bugfix issue #196
   for (i = 1; i < 10; i++)
   {
     sprintf(filename, "/%d.bmp", i * 10); // search for files 10.bmp, 20.bmp,...
