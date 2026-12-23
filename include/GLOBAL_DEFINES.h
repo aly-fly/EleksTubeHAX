@@ -920,8 +920,8 @@
 // #define LOAD_GFXFF  // FreeFonts. Include access to the 48 Adafruit_GFX free fonts FF1 to FF48 and custom fonts
 #define SMOOTH_FONT // MUST REMAIN ACTIVE OTHERWISE BUTTON CONFIG IS CORRUPTED for some reason....
 
-// 10MHz for ESP32-C3
-#define SPI_FREQUENCY 10000000
+// 40MHz: runs stable on the MarvelTubes Mini (ESP32-C3); 10MHz was only the value from the first bring-up
+#define SPI_FREQUENCY 40000000
 
 // Force the TFT_eSPI library to not over-write all this
 #define USER_SETUP_LOADED
