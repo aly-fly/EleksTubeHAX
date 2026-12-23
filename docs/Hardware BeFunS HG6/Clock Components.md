@@ -116,3 +116,6 @@ Each socket has 2×10 pins. Pins Ax and Bx are connected (every signal is on two
 | 06 - 07 | Disassembled clock and housing parts |
 | 08 | PCB top (USB-C at the top) |
 | 09 | PCB bottom |
+| 10 | Clock front, running, backlight LEDs on |
+| 11 | Clock top: tubes, buttons, USB-C cable |
+| 12 | Clock back with the backlight LEDs on |
