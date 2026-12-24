@@ -217,12 +217,22 @@ void TFTs::showDigit(uint8_t digit)
     { // Blank Zero
       fillScreen(TFT_BLACK);
     }
+    else if (digits[digit] == values_glyph)
+    {
+      drawValues();
+    }
+    else if (digits[digit] >= seconds_glyph_base && digits[digit] < seconds_glyph_base + 60)
+    {
+      drawSeconds(digits[digit] - seconds_glyph_base);
+    }
     else
     {
       uint8_t file_index = current_graphic * 10 + digits[digit];
       DrawImage(file_index);
 
-      uint8_t NextNumber = digits[SECONDS_ONES] + 1;
+      // pre-load the digit that changes next: seconds, or minutes in the clock + values layout
+      uint8_t fastDigit = (digits[SECONDS_ONES] == values_glyph) ? digits[MINUTES_ONES] : digits[SECONDS_ONES];
+      uint8_t NextNumber = (fastDigit > 9) ? 0 : fastDigit + 1;
       if (NextNumber > 9)
         NextNumber = 0; // pre-load only seconds, because they are drawn first
       NextFileRequired = current_graphic * 10 + NextNumber;

@@ -20,6 +20,8 @@
 #include "TFTs.h"
 #include "WiFi_WPS.h"
 #include "SetupPortal.h"
+#include "DisplayValues.h"
+#include "WebOta.h"
 
 #ifdef GEOLOCATION_ENABLED
 #include "IPGeolocation_AO.h"
@@ -251,6 +253,7 @@ void setup()
   stored_config.begin();
   stored_config.load();
 
+  dispvals.load(); // clock + values layout (switch and entity names from Home Assistant)
 #ifdef WEB_SETUP_PORTAL
   hax.load(); // MQTT broker, strip, timezone mode, night dimming
 #ifdef HARDWARE_IPSTUBE_CLOCK
@@ -395,6 +398,7 @@ void loop()
   WifiReconnect(); // If not connected to WiFi, attempt to reconnect
 #ifdef WEB_SETUP_PORTAL
   hax.loop(); // delayed save of changed runtime settings
+  webOtaLoop(); // firmware update page http://<clock>/update
 #endif
 
 #if defined(MQTT_PLAIN_ENABLED) || defined(MQTT_HOME_ASSISTANT)
@@ -941,6 +945,7 @@ void loop()
         if (menu_change != 0)
         { // button was pressed (long press on a one-button clock)
           Serial.println("Web setup request");
+          webOtaStop();          // free port 80 for the setup page
           runSetupPortal(false); // restarts the clock when finished
         }
         setupMenu();
@@ -1338,6 +1343,26 @@ void processGeoLocUpdate()
 
 void updateClockDisplay(TFTs::show_t show)
 {
+  // Clock + values layout: HH MM on displays 1-4, seconds (tens/ones) on display 5, two values on display 6.
+  static bool lastValuesLayout = false;
+  bool valuesLayout = tfts.valuesLayoutActive();
+  if (valuesLayout != lastValuesLayout)
+  {
+    lastValuesLayout = valuesLayout;
+    if (show != TFTs::no)
+      show = TFTs::force; // layout changed, redraw everything
+  }
+  if (valuesLayout)
+  {
+    tfts.setDigit(SECONDS_TENS, TFTs::seconds_glyph_base + uclock.getSecondsTens() * 10 + uclock.getSecondsOnes(), show);
+    tfts.setDigit(MINUTES_ONES, uclock.getMinutesOnes(), show);
+    tfts.setDigit(MINUTES_TENS, uclock.getMinutesTens(), show);
+    tfts.setDigit(HOURS_ONES, uclock.getHoursOnes(), show);
+    tfts.setDigit(HOURS_TENS, uclock.getHoursTens(), show);
+    tfts.setDigit(SECONDS_ONES, TFTs::values_glyph, (tfts.displayValuesChanged() && show != TFTs::no) ? TFTs::force : show);
+    return;
+  }
+
   // Refresh, starting with seconds.
   tfts.setDigit(SECONDS_ONES, uclock.getSecondsOnes(), show);
   tfts.setDigit(SECONDS_TENS, uclock.getSecondsTens(), show);
