@@ -20,6 +20,7 @@
 #include "TFTs.h"
 #include "WiFi_WPS.h"
 #include "SetupPortal.h"
+#include "CountdownMode.h"
 
 #ifdef GEOLOCATION_ENABLED
 #include "IPGeolocation_AO.h"
@@ -149,6 +150,25 @@ TFTs tfts;
 Clock uclock;
 Menu menu;
 StoredConfig stored_config;
+#ifdef COUNTDOWN_MODE
+CountdownMode countdown;
+
+// Display commands that would draw over the countdown or change what it restores. While the countdown is
+// shown they stay queued (the latest values are kept) and are applied once the clock is back.
+bool *const countdownHeldCommands[] = {&MQTTCommandMainPowerReceived, &MQTTCommandStateReceived, &MQTTCommandMainBrightnessReceived,
+                                       &MQTTCommandGraphicReceived, &MQTTCommandMainGraphicReceived};
+const uint8_t COUNTDOWN_HELD_COMMANDS = sizeof(countdownHeldCommands) / sizeof(countdownHeldCommands[0]);
+#endif
+
+// True while the countdown owns the displays and the backlight (always false without COUNTDOWN_MODE).
+static inline bool countdownShowing()
+{
+#ifdef COUNTDOWN_MODE
+  return countdown.isShowing();
+#else
+  return false;
+#endif
+}
 
 #ifdef GEOLOCATION_ENABLED
 double GeoLocTZoffset = 0;
@@ -188,7 +208,7 @@ void updateClockDisplay(TFTs::show_t show = TFTs::yes);
 void setupMenu(void);
 #ifdef DIMMING
 bool isNightTime(uint8_t current_hour);
-void checkDimmingNeeded(void);
+bool checkDimmingNeeded(void);
 #endif
 
 //-----------------------------------------------------------------------
@@ -318,6 +338,9 @@ void setup()
   tfts.print("MQTT start...");
   Serial.println("\nMQTT start...");
   MQTTStart(false);
+#ifdef COUNTDOWN_MODE
+  countdown.begin(&tfts, &backlights);
+#endif
   tfts.println("Done!");
   Serial.println("MQTT start Done!");
   tfts.setTextColor(TFT_WHITE, TFT_BLACK);
@@ -399,6 +422,24 @@ void loop()
 
 #if defined(MQTT_PLAIN_ENABLED) || defined(MQTT_HOME_ASSISTANT)
   MQTTLoopFrequently();
+
+#ifdef COUNTDOWN_MODE
+  if (MQTTCommandCountdownReceived)
+  {
+    MQTTCommandCountdownReceived = false;
+    if (strcmp(MQTTCommandCountdownMode, "stop") == 0)
+      countdown.stop();
+    else
+      countdown.start(strcmp(MQTTCommandCountdownMode, "entry") == 0 ? CountdownMode::entry_delay : CountdownMode::exit_delay, MQTTCommandCountdownMs);
+  }
+  bool heldCommands[COUNTDOWN_HELD_COMMANDS] = {};
+  const bool holdDisplayCommands = countdown.isShowing();
+  for (uint8_t i = 0; holdDisplayCommands && i < COUNTDOWN_HELD_COMMANDS; i++)
+  {
+    heldCommands[i] = *countdownHeldCommands[i];
+    *countdownHeldCommands[i] = false;
+  }
+#endif
 
   bool MQTTCommandReceived =
       MQTTCommandMainPowerReceived ||
@@ -596,11 +637,30 @@ void loop()
     backlights.setRainbowDuration(MQTTCommandRainbowSec);
   }
 
+#ifdef COUNTDOWN_MODE
+  for (uint8_t i = 0; holdDisplayCommands && i < COUNTDOWN_HELD_COMMANDS; i++)
+    *countdownHeldCommands[i] = heldCommands[i]; // keep them queued until the countdown gives the displays back
+
+  // While the countdown is shown, report the display state that follows it: a queued command if there is one (else the
+  // switch in Home Assistant jumps back until the countdown ends), otherwise the state that will be restored.
+  if (countdown.isShowing())
+    MQTTStatusMainPower = MQTTCommandMainPowerReceived ? MQTTCommandMainPower : countdown.getSavedDisplayEnabled();
+  else
+    MQTTStatusMainPower = tfts.isEnabled();
+#else
   MQTTStatusMainPower = tfts.isEnabled();
+#endif
   MQTTStatusBackPower = backlights.getPower();
   MQTTStatusState = (uclock.getActiveGraphicIdx() + 1) * 5; // 10
   MQTTStatusBrightness = backlights.getIntensity();
+#ifdef COUNTDOWN_MODE
+  if (countdown.isShowing())
+    MQTTStatusMainBrightness = MQTTCommandMainBrightnessReceived ? MQTTCommandMainBrightness : countdown.getSavedDimming();
+  else
+    MQTTStatusMainBrightness = tfts.dimming;
+#else
   MQTTStatusMainBrightness = tfts.dimming;
+#endif
   MQTTStatusBackBrightness = backlights.getEffectiveIntensity(); // report what the LEDs really show (dimmed level at night)
   strcpy(MQTTStatusPattern, backlights.getPatternStr().c_str());
   strcpy(MQTTStatusBackPattern, backlights.getPatternStr().c_str());
@@ -609,11 +669,18 @@ void loop()
   MQTTStatusBackSaturation = backlights.getSaturation();
   MQTTStatusGraphic = uclock.getActiveGraphicIdx();
   MQTTStatusMainGraphic = uclock.getActiveGraphicIdx();
+#ifdef COUNTDOWN_MODE
+  if (countdown.isShowing() && MQTTCommandMainGraphicReceived)
+    MQTTStatusMainGraphic = MQTTCommandMainGraphic;
+#endif
   MQTTStatusUseTwelveHours = uclock.getTwelveHour();
   MQTTStatusBlankZeroHours = uclock.getBlankHoursZero();
   MQTTStatusPulseBpm = backlights.getPulseRate();
   MQTTStatusBreathBpm = backlights.getBreathRate();
   MQTTStatusRainbowSec = backlights.getRainbowDuration();
+#ifdef COUNTDOWN_MODE
+  MQTTReportCountdown(false); // every loop, so the seconds keep flowing while the countdown is busy drawing
+#endif
 
   if (MQTTCommandReceived)
   {
@@ -643,10 +710,19 @@ void loop()
   HandleGestureInterupt();
 #endif // #ifdef HARDWARE_NOVELLIFE_CLOCK
 
+  // Any button press while the countdown is shown hides it (back to the clock) and is not used otherwise.
+  const bool countdownOwnsDisplay = countdownShowing();
+#ifdef COUNTDOWN_MODE
+  if (countdownOwnsDisplay && buttons.stateChanged())
+  {
+    countdown.hide();
+  }
+#endif
+
 // if the device has one button only, no power button functionality is needed!
 #ifndef ONE_BUTTON_ONLY_MENU
   // Power button: If in menu, exit menu. Else turn off displays and backlight.
-  if (buttons.power.isDownEdge() && (menu.getState() == Menu::idle))
+  if (buttons.power.isDownEdge() && (menu.getState() == Menu::idle) && !countdownOwnsDisplay)
   { // Power button was pressed: if in the menu, exit menu, else turn off displays and backlight.
     if (tfts.isEnabled())
     { // Check if TFT state is enabled and switch OFF the LCDs and LED backlights.
@@ -668,11 +744,12 @@ void loop()
   }
 #endif // ONE_BUTTON_ONLY_MENU
 
-  menu.loop(buttons); // Must be called after buttons.loop()
+  if (!countdownOwnsDisplay)
+    menu.loop(buttons); // Must be called after buttons.loop()
 
 #ifdef CAPACITIVE_TOUCH_BUTTONS
   // D-Esign: LEFT long press while idle -> toggle display and backlight power.
-  if (menu.isPowerToggle())
+  if (menu.isPowerToggle() && !countdownOwnsDisplay)
   {
     if (tfts.isEnabled())
     {
@@ -690,6 +767,17 @@ void loop()
   }
 #endif // CAPACITIVE_TOUCH_BUTTONS
 
+#ifdef COUNTDOWN_MODE
+  countdown.loop();
+  if (countdown.clockRedrawNeeded())
+  { // The countdown gave the displays back: apply a day/night change that happened meanwhile, else just redraw.
+#ifdef DIMMING
+    if (!checkDimmingNeeded())
+#endif
+      updateClockDisplay(TFTs::force);
+  }
+#endif
+
   backlights.loop();
   uclock.loop();
 
@@ -704,7 +792,7 @@ void loop()
 #endif
 
   // Menu
-  if (menu.stateChanged() && tfts.isEnabled())
+  if (menu.stateChanged() && tfts.isEnabled() && !countdownShowing())
   {
     Menu::states menu_state = menu.getState();
     int8_t menu_change = menu.getChange();
@@ -1033,8 +1121,11 @@ bool isNightTime(uint8_t current_hour)
   }
 }
 
-void checkDimmingNeeded()
-{                                             // dim the display in the defined night time
+// Returns true if the brightness was changed and the clock was redrawn.
+bool checkDimmingNeeded()
+{ // dim the display in the defined night time
+  if (countdownShowing())
+    return false; // paused while the countdown is shown; it is checked again when the clock is back
   uint8_t current_hour = uclock.getHour24();  // for internal calcs we always use 24h format
   isDimmingNeeded = current_hour != hour_old; // check, if the hour has changed since last loop (from time passing by or from timezone change)
   if (isDimmingNeeded)
@@ -1048,7 +1139,7 @@ void checkDimmingNeeded()
     hour_old = current_hour;
     if (!forced && nightMode == lastNightMode)
     {
-      return;
+      return false;
     }
     lastNightMode = nightMode;
 #endif
@@ -1076,7 +1167,9 @@ void checkDimmingNeeded()
     Serial.println(backlights.getEffectiveIntensity());
     updateClockDisplay(TFTs::force); // Redraw everything; software dimming will be done here
     hour_old = current_hour;
+    return true;
   }
+  return false;
 }
 #endif // DIMMING
 
@@ -1338,6 +1431,8 @@ void processGeoLocUpdate()
 
 void updateClockDisplay(TFTs::show_t show)
 {
+  if (countdownShowing())
+    return; // the countdown owns the displays; the clock is redrawn when it gives them back
   // Refresh, starting with seconds.
   tfts.setDigit(SECONDS_ONES, uclock.getSecondsOnes(), show);
   tfts.setDigit(SECONDS_TENS, uclock.getSecondsTens(), show);

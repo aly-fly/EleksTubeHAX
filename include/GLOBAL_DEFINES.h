@@ -55,6 +55,11 @@
 #endif
 #endif // WEB_SETUP_PORTAL
 
+// The countdown mode is started from Home Assistant, so it needs the Home Assistant MQTT client.
+#if defined(COUNTDOWN_MODE) && !defined(MQTT_HOME_ASSISTANT)
+#error "COUNTDOWN_MODE needs MQTT_HOME_ASSISTANT (or the web setup build, which always enables it)."
+#endif
+
 #define VALUE(string) #string
 #define TO_LITERAL(string) VALUE(string)
 
@@ -916,8 +921,8 @@
 // #define LOAD_GFXFF  // FreeFonts. Include access to the 48 Adafruit_GFX free fonts FF1 to FF48 and custom fonts
 #define SMOOTH_FONT // MUST REMAIN ACTIVE OTHERWISE BUTTON CONFIG IS CORRUPTED for some reason....
 
-// 10MHz for ESP32-C3
-#define SPI_FREQUENCY 10000000
+// 40MHz: runs stable on the MarvelTubes Mini (ESP32-C3); 10MHz was only the value from the first bring-up
+#define SPI_FREQUENCY 40000000
 
 // Force the TFT_eSPI library to not over-write all this
 #define USER_SETUP_LOADED
