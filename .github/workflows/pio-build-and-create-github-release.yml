@@ -230,7 +230,7 @@ jobs:
           Save your original firmware using the script that matches your device:
           - `_ESP32 save flash 4MB.cmd` — most clocks
           - `_ESP32 save flash 8MB.cmd` — IPSTube
-          - `_ESP32 save flash 16MB.cmd` — MarvelTubes, MarvelTubes Gen2
+          - `_ESP32 save flash 16MB.cmd` — MarvelTubes, MarvelTubes Gen2, Nextube
 
           Change the COM port number to match your clock, run the script, then rename and store `backup1.bin` safely.
 
