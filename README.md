@@ -42,6 +42,10 @@
 
 * **D'Esign Clock**
 
+* **BeFunS HG6 Clock**
+
+  * PCB marking "F-V2024-V6.2", small 80×160 displays
+
 * **Rotrics Nextube Clock**
 
 ##### Notes
@@ -77,6 +81,8 @@ MarvelTubes ![MarvelTubes clock](/docs/ImagesMD/MarvelTubes_clock_PCB.jpg)
 MarvelTubes Gen2 ![MarvelTubes Gen2 clock](/docs/ImagesMD/MarvelTubes_Gen2_clock_PCB.jpg)
 MarvelTubes Mini ![MarvelTubes Mini clock](/docs/ImagesMD/MarvelTubesMini_clock_PCB.jpg)
 D'Esign Clock ![D-Esign clock](/docs/ImagesMD/D-Esign_PCB.jpg)
+BeFunS HG6 Clock ![BeFunS HG6 clock](/docs/ImagesMD/BeFunS_HG6_PCB.jpg)
+
 Rotrics Nextube Clock ![Rotrics Nextube clock](/docs/ImagesMD/Nextube_clock_PCB.jpg)
 
 For detailed pictures for most of the clocks see the `docs` subdirectory.
@@ -157,6 +163,8 @@ Features:
   * Automatic time zone on/off and manual time zone offset (hours, quarter hour steps)
   * Night dimming on/off, night start hour, day start hour
   * Night screen brightness and night backlight intensity
+* **Alarm countdown mode** (optional, `COUNTDOWN_MODE`, see [Alarm countdown mode](#56515-alarm-countdown-mode-optional))
+  * Shows an alarm system's exit/entry delay as a countdown on the tubes, started from a Home Assistant automation
 
 ### 3.2 Clock specific features
 
@@ -248,7 +256,31 @@ Note: See "Known problems/Limitations" for more info.
 
 * Uses a dedicated PlatformIO environment (`DEsign`) with the `partition_4MB.csv` layout.
 
-#### 3.2.6 Rotrics Nextube Clock
+#### 3.2.6 BeFunS HG6 Clock
+
+* Small tube clock (PCB marking "F-V2024-V6.2") with 6× **ST7735 80×160 px** IPS TFT displays and one WS2812 RGB LED on each display module.
+
+* Uses an **ESP32-D0WD V3** chip with 8 MB flash and 8 MB PSRAM (the PSRAM is not used by this firmware). USB connection via a CH340C with auto-reset, so no buttons are needed for flashing.
+
+* Three buttons (Left, Mode, Right), no Power button.
+
+* **XL1307** RTC (DS1307 compatible) with a CR1220 backup battery.
+
+* Chip select lines are directly connected GPIOs (no shift register).
+
+* The display backlight is hard-wired (no transistor), so there is no hardware dimming: the displays are dimmed in software.
+
+* Buzzer on GPIO19, driven directly by the GPIO (not used).
+
+* Clock face images are automatically rescaled to 80×160 px during the build process by a pre-build script (`script_prepare_mini_clockfaces.py`).
+
+* Uses a dedicated PlatformIO environment (`BeFunS`) with the `partition_8MB.csv` layout and the standard `esp32dev` board (8 MB flash, DIO, 40 MHz set in `platformio.ini`).
+
+* The original firmware calls itself "Smart Weather clock" and only accepts update files with "HG6" in the name. Make a backup before flashing (see below).
+
+* Pictures and the pin assignment: [docs/Hardware BeFunS HG6](/docs/Hardware%20BeFunS%20HG6/Clock%20Components.md)
+
+#### 3.2.7 Rotrics Nextube Clock
 
 * Clock by Rotrics with an **ESP32-WROVER-E** module (16 MB flash, 8 MB PSRAM - the PSRAM is not used) and 6× **ST7735 80×160 px** IPS TFT displays.
 
@@ -319,7 +351,7 @@ To read from (or write to) the clock, it needs to be in the "download mode". Mos
 
 * Open Device Manager and find out which virtual COM port represents your clock.
 
-* Modify the backup script that matches your flash size (e.g. `_ESP32 save flash 4MB.cmd`, `_ESP32 save flash 8MB.cmd` for IPSTubes or `_ESP32 save flash 16MB.cmd` for MarvelTubes, MarvelTubes Gen2 and Nextube) with your COM port number.
+* Modify the backup script that matches your flash size (e.g. `_ESP32 save flash 4MB.cmd`, `_ESP32 save flash 8MB.cmd` for IPSTubes and the BeFunS HG6 or `_ESP32 save flash 16MB.cmd` for MarvelTubes, MarvelTubes Gen2 and Nextube) with your COM port number.
 
 * Run the CMD file.
 
@@ -372,7 +404,7 @@ Open the clock menu, go to the last menu item *Web setup* and start it:
 
 | Clock | Start the web setup |
 | --- | --- |
-| Clocks with four buttons | Go to *Web setup* with the Mode button, then press Left or Right (`+/-=start`) |
+| Clocks with four buttons, BeFunS HG6 (three buttons) | Go to *Web setup* with the Mode button, then press Left or Right (`+/-=start`) |
 | IPSTube (one button) | Short presses to *Web setup*, then hold the button (`Hold=start`) |
 | D'Esign (touch rings) | Long press right to *Web setup*, then tap left or right |
 | Nextube (touch pads) | Short taps on the left pad to *Web setup*, then tap the middle or right pad |
@@ -489,7 +521,7 @@ Flash partition size settings are already configured in the following files.
 | filename | environment | flash size | app part size | data part size |
 | --- | --- | --- | --- | --- |
 | `partition_4MB.csv` | EleksTube, EleksTube_Gen2, SI_HAI, Xunfeng, NovelLife, PunkCyber, MarvelTubesMini, DEsign | 4.0 MB | 1.2 MB | 2.8 MB |
-| `partition_8MB.csv` | IPSTube, IPSTube_Gen3 | 8.0 MB | 1.2 MB | 6.8 MB |
+| `partition_8MB.csv` | IPSTube, IPSTube_Gen3, BeFunS | 8.0 MB | 1.2 MB | 6.8 MB |
 | `partition_16MB.csv` | MarvelTubes, MarvelTubes Gen2, Nextube | 16.0 MB | 2.0 MB | 13.3 MB |
 
 No OTA partition, one app partition, one data partition as LittleFS to store the images of the clock faces.
@@ -638,7 +670,7 @@ Most clocks will go into to the download mode automatically, when PlatformIO is 
 
 #### 5.4.1 Step 1 - Compile the code and upload the firmware file (to the app partition)
 
-Compile the code via the "Build" command of PlatformIO extension for the clock environment you are using (e.g., EleksTube, EleksTube_Gen2, NovelLife, SI\_HAI, PunkCyber, IPSTube, IPSTube_Gen3, MarvelTubes, MarvelTubes_Gen2, MarvelTubesMini, DEsign or Nextube) and upload the code via the "Upload" command in the matching environment for your clock.
+Compile the code via the "Build" command of PlatformIO extension for the clock environment you are using (e.g., EleksTube, EleksTube_Gen2, NovelLife, SI\_HAI, PunkCyber, IPSTube, IPSTube_Gen3, MarvelTubes, MarvelTubes_Gen2, MarvelTubesMini, DEsign, BeFunS or Nextube) and upload the code via the "Upload" command in the matching environment for your clock.
 
 ![PlatformIO Build](/docs/ImagesMD/PlatformIOBuild.png)
 
@@ -722,7 +754,7 @@ Second, it parses the currently selected partition CSV to discover the offsets, 
 
 #### 5.5.1.2 Clock face image resizing (`script_prepare_mini_clockfaces.py`)
 
-This pre-build script is automatically executed by PlatformIO before compiling for clock environments that use 80×160 px displays (currently **MarvelTubes Mini**, **D'Esign** and **Nextube**). It converts the clock face images in the `data` directory from the standard 135×240 px format used by full-size clocks to the 80×160 px target resolution of the smaller displays.
+This pre-build script is automatically executed by PlatformIO before compiling for clock environments that use 80×160 px displays (currently **MarvelTubes Mini**, **D'Esign**, **BeFunS HG6** and **Nextube**). It converts the clock face images in the `data` directory from the standard 135×240 px format used by full-size clocks to the 80×160 px target resolution of the smaller displays.
 
 **How it works:**
 
@@ -1069,6 +1101,96 @@ Automation tips:
 - For external scripts, build topics exactly as documented to avoid mismatches after firmware updates.
 
 If you disable Home Assistant support (`MQTT_HOME_ASSISTANT` not defined), discovery messages are not sent, but plain MQTT state/command topics stay available (if `MQTT_PLAIN_ENABLED` is defined). See also next chapter.
+
+#### 5.6.5.1.5 Alarm countdown mode (optional)
+
+Shows an alarm system's exit delay (arming) or entry delay (pending) as a countdown on the clock. Home Assistant sends one start message; the clock then counts down on its own.
+
+* Tubes 2-5 show the remaining time as `MM:SS` with the current clock face.
+* Tubes 1 and 6 and the LED backlight pulse: amber for the exit delay, red for the entry delay. The pulse gets faster in three steps: above 30 s, 11-30 s and the last 10 s (exit 2.0 s / 1.0 s / 0.5 s per pulse, entry 1.2 s / 0.8 s / 0.5 s). The timing is one constants block at the top of `src/CountdownMode.cpp`.
+* The displays are switched on and run at full brightness while the countdown is shown, even at night.
+* The countdown ends by itself at 0 or on a `stop` message, and the clock goes back to exactly how it was: display on/off, brightness, backlight pattern/color/intensity and night dimming. A day/night change that happened during the countdown is applied right away.
+* Nothing is saved to flash (RAM only); a restart simply ends the countdown.
+* Any button press hides the countdown and shows the clock again (until the next start).
+* Display commands from Home Assistant received during the countdown (main light on/off, brightness, clock face) are applied when it ends. Until then Home Assistant shows the state the clock will have after the countdown.
+
+**Enable it**: the countdown mode is not compiled in by default, so clocks with little free flash are not affected. Uncomment it in your `_USER_DEFINES.h` and build the firmware yourself (see chapter 5.4):
+
+```c
+#define COUNTDOWN_MODE
+```
+
+It needs the Home Assistant MQTT client (`MQTT_HOME_ASSISTANT`, always enabled in the web setup build). It adds about 10 KB of flash.
+
+**MQTT topics** (`<device_id>` as described above, e.g. `elekstubeg2-a1b2c3`):
+
+| Topic | Direction | Payload |
+| ----- | --------- | ------- |
+| `elekstubehax/<device_id>/countdown/set` | to clock | `{"mode":"exit","seconds":60}`, `{"mode":"entry","seconds":30}` or `{"mode":"stop"}` |
+| `elekstubehax/<device_id>/countdown` | from clock | `{"active":true,"mode":"exit","seconds":42,"hidden":false}` |
+
+* `seconds` must be 1-600. Other values, unknown modes and invalid JSON are ignored (with a warning on the serial console).
+* Sending the same mode again only resyncs the clock if it is more than 1 s off; a different mode switches the look at once.
+* The status topic is published on every change (once per second while counting down). `hidden` is `true` if the countdown was hidden with a button.
+* Home Assistant gets a binary sensor **Countdown Active** (diagnostic entity) with `mode`, `seconds` and `hidden` as attributes.
+
+**Example automation** for a [Ring alarm via ring-mqtt](https://github.com/tsightler/ring-mqtt) (`exitSecondsLeft` / `entrySecondsLeft` attributes). Arming (exit delay) and pending (entry delay) start the countdown, every other alarm state stops it. Replace the alarm entity and `<device_id>` with yours:
+
+```yaml
+alias: Clock - Alarm countdown
+mode: queued
+triggers:
+  # ring-mqtt sets the state first and fills in the seconds a moment later,
+  # so trigger on the seconds attribute leaving 0.
+  - trigger: state
+    entity_id: alarm_control_panel.ring_alarm
+    attribute: exitSecondsLeft
+    from: 0
+    id: exit
+  - trigger: state
+    entity_id: alarm_control_panel.ring_alarm
+    attribute: entrySecondsLeft
+    from: 0
+    id: entry
+  - trigger: state
+    entity_id: alarm_control_panel.ring_alarm
+    to: [armed_away, armed_home, armed_night, disarmed, triggered]
+    id: stop
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: exit
+          - condition: state
+            entity_id: alarm_control_panel.ring_alarm
+            state: arming
+        sequence:
+          - action: mqtt.publish
+            data:
+              topic: elekstubehax/<device_id>/countdown/set
+              payload: "{{ {'mode': 'exit', 'seconds': trigger.to_state.attributes.exitSecondsLeft | int(0)} | to_json }}"
+      - conditions:
+          - condition: trigger
+            id: entry
+          - condition: state
+            entity_id: alarm_control_panel.ring_alarm
+            state: pending
+        sequence:
+          - action: mqtt.publish
+            data:
+              topic: elekstubehax/<device_id>/countdown/set
+              payload: "{{ {'mode': 'entry', 'seconds': trigger.to_state.attributes.entrySecondsLeft | int(0)} | to_json }}"
+      - conditions:
+          - condition: trigger
+            id: stop
+        sequence:
+          - action: mqtt.publish
+            data:
+              topic: elekstubehax/<device_id>/countdown/set
+              payload: '{"mode":"stop"}'
+```
+
+For other alarm systems, send the start message when the delay begins with the delay length in seconds, and `{"mode":"stop"}` when the alarm is armed, disarmed or triggered.
 
 #### 5.6.5.2 MQTT without Home Assistant
 

@@ -92,6 +92,7 @@ pio run -e IPSTube            # IPSTube H401/H402 (8MB flash, custom board)
 pio run -e MarvelTubes        # ESP32-S2, 16MB flash, custom board
 pio run -e MarvelTubesMini    # ESP32-C3, 80x160 displays, I2C IO expander
 pio run -e DEsign             # Touch rings, 80x160 displays
+pio run -e BeFunS             # BeFunS HG6, ESP32 8MB flash, 80x160 displays
 pio run -e Nextube            # Touch pads, 16MB flash, custom board, 80x160 displays
 
 # Upload firmware + filesystem
@@ -123,15 +124,15 @@ pio device monitor
 
 **TFT_eSPI is locally modified, not from registry.** The `bodmer/TFT_eSPI` line in `lib_deps` is commented out. The local copy at `lib/modified_TFT_eSPI/` is compiled in automatically from `lib/`. Same for NTPClient, RTC_RX8025T, and SparkFun APDS9960.
 
-**Pre-build scripts run in order defined per environment.** MarvelTubesMini, DEsign and Nextube run `script_prepare_mini_clockfaces.py` *first* (resizes 135×240 → 80×160), then `script_configure_tft_lib.py`, then `script_rename_firmware.py`. Omitting the first script for those envs will build with wrong-sized images.
+**Pre-build scripts run in order defined per environment.** MarvelTubesMini, DEsign, BeFunS and Nextube run `script_prepare_mini_clockfaces.py` *first* (resizes 135×240 → 80×160), then `script_configure_tft_lib.py`, then `script_rename_firmware.py`. Omitting the first script for those envs will build with wrong-sized images.
 
 **Unified firmware binary:** uncomment `-D CREATE_FIRMWAREFILE` in `platformio.ini` `[env]`, then `pio run`. Post-build `script_build_unified_binary.py` runs `buildfs` + `esptool.py merge-bin`. Output: `.pio/build/<env>/FW_<CLOCK>_<VERSION>.bin`.
 
 ## Architecture
 
 - **6 TFT digits**, indexed as `HOURS_TENS(5)`..`SECONDS_ONES(0)` (reversed for PunkCyber/Xunfeng)
-- **Chip select**: shift register (74HC595) for most clocks; direct GPIO for IPSTube, MarvelTubes, DEsign, Nextube; I2C IO expander for MarvelTubes Mini
-- **Display size**: 135×240 (ST7789) for full-size clocks; 80×160 (ST7735) for MarvelTubesMini, DEsign and Nextube
+- **Chip select**: shift register (74HC595) for most clocks; direct GPIO for IPSTube, MarvelTubes, DEsign, BeFunS, Nextube; I2C IO expander for MarvelTubes Mini
+- **Display size**: 135×240 (ST7789) for full-size clocks; 80×160 (ST7735) for MarvelTubesMini, DEsign, BeFunS and Nextube
 - **Digit order** is defined in `GLOBAL_DEFINES.h` — PunkCyber/Xunfeng have reversed order (`SECONDS_ONES`=5)
 - **RTC**: DS3231 (I2C), DS1302 (3-wire), RX8025T (I2C), PCF8563 (I2C, Nextube), or NTP-only (MarvelTubes Gen2/Mini)
 - **MQTT topic root**: `elekstubehax/<device_id>/...` where `<device_id>` = `lower(DEVICE_NAME)-<last3MACbytes>`
@@ -157,6 +158,7 @@ Only one MQTT mode at a time. Only one geolocation provider at a time.
 - **MarvelTubes Gen2**: ESP32, no RTC (NTP-only). SPI at 20MHz.
 - **MarvelTubes Mini**: ESP32-C3, USB-CDC (DTR/RTS must be disabled). I2C IO expander for CS + dimming. No direct PWM dimming. ST7735 80×160.
 - **DEsign**: Capacitive touch rings (no physical buttons). `touchRead()` threshold 25. ST7735S 80×160, BGR color order. SPI at 27MHz.
+- **BeFunS HG6** (PCB F-V2024-V6.2): ESP32-D0WD, 8MB flash (DIO 40MHz) + PSRAM (GPIO16/17 taken), CH340C. ST7735 80×160 (`REDTAB160x80`), SPI at 20MHz. Backlight hard-wired -> software dimming only. Three buttons (no Power). XL1307 RTC (DS1307) on SDA 21 / SCL 22. Buzzer GPIO19 (unused).
 - **Nextube**: ESP32-WROVER-E, 16MB flash (DIO 40MHz, PSRAM not used). Three capacitive touch pads (menu, minus, plus); touched = below `TOUCH_THRESHOLD_PERCENT` (80%) of the idle value measured at start-up. ST7735 80×160, BGR color order. SPI at 27MHz. PCF8563 RTC.
 - **NovelLife SE**: Gesture sensor (APDS9960) instead of buttons. Fake APDS chip → gain forced to 1×.
 - **PunkCyber**: CH340 chip often missing — use external USB-UART bridge. Identical to EleksTube at firmware level (`#define HARDWARE_PUNKCYBER_CLOCK` maps to `HARDWARE_ELEKSTUBE_CLOCK`).
