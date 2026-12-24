@@ -41,7 +41,7 @@ General:
 
 **Always backup YOUR clock firmware version as first step!**
 
-Save your original firmware using the script that matches your device (`_ESP32 save flash 4MB.cmd`, `_ESP32 save flash 8MB.cmd` for the IPSTube, or `_ESP32 save flash 16MB.cmd` for the MarvelTubes, MarvelTubes Gen2 and Nextube) by changing the COM port to the number your clock uses.
+Save your original firmware using the script that matches your device (`_ESP32 save flash 4MB.cmd`, `_ESP32 save flash 8MB.cmd` for the IPSTube and BeFunS HG6, or `_ESP32 save flash 16MB.cmd` for the MarvelTubes, MarvelTubes Gen2 and Nextube) by changing the COM port to the number your clock uses.
 
 Rename and store the `backup1.bin` on a save location.
 
@@ -54,7 +54,7 @@ They are updated from time to time in the repository, so version number may vary
 
 The newest pre-built firmware files are published as **GitHub Releases** and can be downloaded directly from the [Releases page](https://github.com/aly-fly/EleksTubeHAX/releases).
 
-Last Update: 2026-12-24 to Version 1.3.17
+Last Update: 2026-12-25 to Version 1.3.17
 
 | clock model | firmware image file |
 | -- | -- |
@@ -70,6 +70,7 @@ Last Update: 2026-12-24 to Version 1.3.17
 | MarvelTubes Gen2 | `FW_MarvelTubes_Gen2_v1.3.17.bin` |
 | MarvelTubes Mini | `FW_MarvelTubesMini_v1.3.17.bin` |
 | D-Esign Clock | `FW_DEsign_v1.3.17.bin` |
+| BeFunS HG6 | `FW_BeFunS_v1.3.17.bin` |
 | Rotrics Nextube | `FW_Nextube_v1.3.17.bin` |
 
 Note: All "Original" EleksTube clocks, sold after July 2022 are "Gen2" versions. See [Note on EleksTube website](https://elekstube.com/blogs/news/instructions-on-elekstube-clock-for-gen2-systems). But always check the PCB version of your clock!
