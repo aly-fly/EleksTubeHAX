@@ -271,7 +271,7 @@ Note: See "Known problems/Limitations" for more info.
 
 * Clock face images are automatically rescaled to 80×160 px during the build process by a pre-build script (`script_prepare_mini_clockfaces.py`).
 
-* Uses a dedicated PlatformIO environment (`Nextube`) with the `partition_16MB.csv` layout (`esp32dev` board with 16 MB flash, DIO, 40 MHz).
+* Uses a dedicated PlatformIO environment (`Nextube`) with the `partition_16MB.csv` layout and the custom board definition `esp32devnextube` (16 MB flash, DIO, 40 MHz) found in `boards/`.
 
 * Pictures, component list and GPIO assignment: see [docs/Hardware Nextube](</docs/Hardware Nextube/Clock Components.md>). Touch menu: see section 6.9.
 
@@ -480,6 +480,7 @@ Some clocks use a custom board definition from the `boards` folder:
 | `MarvelTubes` | `esp32devs2marveltubes` | ESP32-S2, 16MB flash |
 | `MarvelTubes_Gen2` | `esp32devmarveltubesgen2` | ESP32, 16MB flash |
 | `MarvelTubesMini` | `esp32devc3minimarveltubesmini` | ESP32-C3 |
+| `Nextube` | `esp32devnextube` | ESP32, 16MB flash |
 
 #### Partition sizes
 

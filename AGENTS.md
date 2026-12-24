@@ -92,7 +92,7 @@ pio run -e IPSTube            # IPSTube H401/H402 (8MB flash, custom board)
 pio run -e MarvelTubes        # ESP32-S2, 16MB flash, custom board
 pio run -e MarvelTubesMini    # ESP32-C3, 80x160 displays, I2C IO expander
 pio run -e DEsign             # Touch rings, 80x160 displays
-pio run -e Nextube            # Touch pads, 16MB flash, 80x160 displays
+pio run -e Nextube            # Touch pads, 16MB flash, custom board, 80x160 displays
 
 # Upload firmware + filesystem
 pio run -e EleksTube -t upload       # app partition
@@ -112,7 +112,7 @@ pio device monitor
 - `include/GLOBAL_DEFINES.h` — per-hardware pin mappings, TFT config, TFT_eSPI `User_Setup.h` replacement
 - `include/_USER_DEFINES.h` — user-copied from `include/_USER_DEFINES - empty.h`; **gitignored** (contains WiFi/MQTT credentials)
 - `include/*.h` / `src/*.cpp` — one module per feature (Backlights, Buttons, Clock, Menu, TFTs, MQTT, WiFi, IPGeolocation)
-- `boards/*.json` — custom board definitions (IPSTube, MarvelTubes variants, Xunfeng S2, etc.)
+- `boards/*.json` — custom board definitions (IPSTube, MarvelTubes variants, Xunfeng S2, Nextube, etc.)
 - `lib/modified_*` — locally patched library copies that shadow PIO registry versions
 - `data/` — LittleFS filesystem root (clock face BMP/CLK images + `clockfaces.txt`)
 - `scripts/` — pre/post build scripts (TFT config, firmware rename, mini clockface rescaling, unified binary builder)
