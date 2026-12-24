@@ -71,6 +71,7 @@
 // #define HARDWARE_MARVELTUBES_CLOCK       // MarvelTubes clock with 16MB flash on PCB
 // #define HARDWARE_MARVELTUBESMINI_CLOCK   // MarvelTubes Mini clock with 4MB flash on PCB and ESP C3 Mini
 // #define HARDWARE_DESIGN_CLOCK            // D-Esign clock with ESP32 WROOM-32, small ST7735 80x160 displays, direct GPIO CS lines
+// #define HARDWARE_BEFUNS_CLOCK            // BeFunS HG6 clock with PCB marking "F-V2024-V6.2" (ESP32-D0WD, 8MB flash, small 80x160 displays, direct GPIO CS lines)
 
 // ************* ESP32-S3 IPSTube variant *************
 // The IPSTUBE_GEN3 PlatformIO environment passes -DIPSTUBE_GEN3. That board is an
@@ -142,14 +143,14 @@
 // Set CS_DIRECT_GPIO for all hardware variants that control each display CS line directly via GPIO
 // (as opposed to using a 74HC595 shift register or I/O expander).
 // Must be defined BEFORE the ACTIVATEDISPLAYS / DIGIT_CS_ACTIVE_LEVEL blocks below that depend on it!
-#if defined(HARDWARE_IPSTUBE_CLOCK) || defined(HARDWARE_MARVELTUBES_CLOCK) || defined(HARDWARE_MARVELTUBES_GEN2_CLOCK) || defined(HARDWARE_DESIGN_CLOCK)
+#if defined(HARDWARE_IPSTUBE_CLOCK) || defined(HARDWARE_MARVELTUBES_CLOCK) || defined(HARDWARE_MARVELTUBES_GEN2_CLOCK) || defined(HARDWARE_DESIGN_CLOCK) || defined(HARDWARE_BEFUNS_CLOCK)
 #define CS_DIRECT_GPIO
 #endif
 
 // ************* General display size define *************
 // Set DISPLAY_SMALL for all hardware variants that use the small 80x160 ST7735 displays.
 // Used in main.cpp to select appropriate font sizes and layout for the smaller screens.
-#if defined(HARDWARE_MARVELTUBESMINI_CLOCK) || defined(HARDWARE_DESIGN_CLOCK)
+#if defined(HARDWARE_MARVELTUBESMINI_CLOCK) || defined(HARDWARE_DESIGN_CLOCK) || defined(HARDWARE_BEFUNS_CLOCK)
 #define DISPLAY_SMALL
 #endif
 
@@ -998,5 +999,76 @@
 #define USER_SETUP_LOADED
 
 #endif // #ifdef HARDWARE_DESIGN_CLOCK
+
+/**************************
+ *   BeFunS HG6 Clock     *
+ **************************/
+// BeFunS HG6 clock, PCB marking "F-V2024-V6.2": ESP32-D0WD V3, 8MB flash (BoyaMicro 25Q64), 8MB PSRAM
+// (GPIO16/17 - not usable), CH340C with auto-reset, XL1307 RTC (DS1307 clone), 3 buttons,
+// 6 small 80x160 displays with one WS2812 LED on each display module.
+// All pins below were measured on the PCB (continuity tester + GPIO scanner).
+// Displays (ST7735 REDTAB 160x80), DC/RST, color order, buttons, RTC and buzzer pins verified on the clock.
+#ifdef HARDWARE_BEFUNS_CLOCK
+#define DEVICE_NAME "BeFunS-HG6"
+#define DEVICE_MANUFACTURER "BeFunS"
+#define DEVICE_MODEL "BeFunS HG6 IPS Tube Clock (PCB F-V2024-V6.2)"
+#define DEVICE_HW_VERSION "6.2"
+
+// WS2812 LED chain: GPIO12 -> socket K1 A9, K1 A10 -> K2 A9 -> ... (one LED per display module).
+// GPIO12 is the MTDI strapping pin (flash voltage); it is held LOW externally at boot.
+#define BACKLIGHTS_PIN (12)
+#define NUM_BACKLIGHT_LEDS (6)
+
+// Buttons, active LOW, external pull-ups (GPIO35/36 are input-only).
+#define BUTTON_LEFT_PIN (36)  // T1, left button
+#define BUTTON_MODE_PIN (35)  // T2, middle button
+#define BUTTON_RIGHT_PIN (32) // T3, right button
+#define BUTTON_POWER_PIN (-1) // No power button
+
+// I2C to XL1307 RTC (DS1307 compatible, address 0x68), handled by the RTClib code path.
+// Found with an I2C scan.
+#define RTC_SCL_PIN (22)
+#define RTC_SDA_PIN (21)
+
+// Buzzer, driven directly by the GPIO (no transistor on the board); confirmed with a tone test.
+// Its coil pulls GPIO19 LOW when idle. Not used by the firmware yet; keep beeps short.
+#define BUZZER_PIN (19)
+
+// Chip Select lines are directly connected GPIOs (socket pin A4), see ChipSelect.cpp.
+#define CSSR_DATA_PIN (-1)  // No shift register
+#define CSSR_CLOCK_PIN (-1) // No shift register
+#define CSSR_LATCH_PIN (-1) // No shift register
+
+// Display backlight (socket pin A3) is hard-wired (0 V, no GPIO, no transistor on the board).
+// No hardware dimming and no display power switch -> software dimming via alpha blending.
+#define TFT_ENABLE_PIN (-1)
+
+// Configure library \TFT_eSPI\User_Setup.h: ST7735 80x160 display (verified on the clock).
+#define ST7735_DRIVER
+#define ST7735_REDTAB160x80 // colstart=24, rowstart=0, no inversion (GREENTAB160x80 showed black as white and a 2/1 pixel offset)
+#define TFT_WIDTH 80
+#define TFT_HEIGHT 160
+#define CGRAM_OFFSET // Apply colstart/rowstart offsets
+
+// SPI to displays: shared bus on socket pins A5..A8, no MISO, CS controlled per display via GPIO.
+// TFT_SDA_READ keeps TFT_MISO at -1, so the VSPI default MISO (GPIO19, buzzer) is not claimed.
+#define TFT_SDA_READ
+#define TFT_MOSI (23) // Socket A8
+#define TFT_SCLK (18) // Socket A7
+#define TFT_CS (-1)   // Chip Select: manually controlled via GPIO for each display (no library CS)
+#define TFT_DC (25)   // Socket A6 (verified)
+#define TFT_RST (26)  // Socket A5 (verified)
+
+// Fonts to load for TFT.
+#define LOAD_FONT2  // Font 2. Small 16 pixel high font, needs ~353 bytes in FLASH
+#define SMOOTH_FONT // MUST REMAIN ACTIVE OTHERWISE BUTTON CONFIG IS CORRUPTED for some reason on some boards....
+
+// Conservative SPI clock (works); higher values not tested yet.
+#define SPI_FREQUENCY 20000000
+
+// Force the TFT_eSPI library to not over-write all this
+#define USER_SETUP_LOADED
+
+#endif // #ifdef HARDWARE_BEFUNS_CLOCK
 
 #endif /* GLOBAL_DEFINES_H_ */

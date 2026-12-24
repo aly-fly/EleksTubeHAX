@@ -42,6 +42,10 @@
 
 * **D'Esign Clock**
 
+* **BeFunS HG6 Clock**
+
+  * PCB marking "F-V2024-V6.2", small 80×160 displays
+
 ##### Notes
 
 * **EleksTube IPS Clock** is the original model created by the inventor in 2021. There are now many similar designs and clones on the market with varying hardware modifications.
@@ -75,6 +79,7 @@ MarvelTubes ![MarvelTubes clock](/docs/ImagesMD/MarvelTubes_clock_PCB.jpg)
 MarvelTubes Gen2 ![MarvelTubes Gen2 clock](/docs/ImagesMD/MarvelTubes_Gen2_clock_PCB.jpg)
 MarvelTubes Mini ![MarvelTubes Mini clock](/docs/ImagesMD/MarvelTubesMini_clock_PCB.jpg)
 D'Esign Clock ![D-Esign clock](/docs/ImagesMD/D-Esign_PCB.jpg)
+BeFunS HG6 Clock ![BeFunS HG6 clock](/docs/ImagesMD/BeFunS_HG6_PCB.jpg)
 
 For detailed pictures for most of the clocks see the `docs` subdirectory.
 
@@ -245,6 +250,30 @@ Note: See "Known problems/Limitations" for more info.
 
 * Uses a dedicated PlatformIO environment (`DEsign`) with the `partition_4MB.csv` layout.
 
+#### 3.2.6 BeFunS HG6 Clock
+
+* Small tube clock (PCB marking "F-V2024-V6.2") with 6× **ST7735 80×160 px** IPS TFT displays and one WS2812 RGB LED on each display module.
+
+* Uses an **ESP32-D0WD V3** chip with 8 MB flash and 8 MB PSRAM (the PSRAM is not used by this firmware). USB connection via a CH340C with auto-reset, so no buttons are needed for flashing.
+
+* Three buttons (Left, Mode, Right), no Power button.
+
+* **XL1307** RTC (DS1307 compatible) with a CR1220 backup battery.
+
+* Chip select lines are directly connected GPIOs (no shift register).
+
+* The display backlight is hard-wired (no transistor), so there is no hardware dimming: the displays are dimmed in software.
+
+* Buzzer on GPIO19, driven directly by the GPIO (not used).
+
+* Clock face images are automatically rescaled to 80×160 px during the build process by a pre-build script (`script_prepare_mini_clockfaces.py`).
+
+* Uses a dedicated PlatformIO environment (`BeFunS`) with the `partition_8MB.csv` layout and the standard `esp32dev` board (8 MB flash, DIO, 40 MHz set in `platformio.ini`).
+
+* The original firmware calls itself "Smart Weather clock" and only accepts update files with "HG6" in the name. Make a backup before flashing (see below).
+
+* Pictures and the pin assignment: [docs/Hardware BeFunS HG6](/docs/Hardware%20BeFunS%20HG6/Clock%20Components.md)
+
 ## 4\. Quick Start - Backup and Pre-Build firmware images
 
 Backup your original firmware and use the pre-built firmware to start with this custom firmware.
@@ -342,7 +371,7 @@ Open the clock menu, go to the last menu item *Web setup* and start it:
 
 | Clock | Start the web setup |
 | --- | --- |
-| Clocks with four buttons | Go to *Web setup* with the Mode button, then press Left or Right (`+/-=start`) |
+| Clocks with four buttons, BeFunS HG6 (three buttons) | Go to *Web setup* with the Mode button, then press Left or Right (`+/-=start`) |
 | IPSTube (one button) | Short presses to *Web setup*, then hold the button (`Hold=start`) |
 | D'Esign (touch rings) | Long press right to *Web setup*, then tap left or right |
 | NovelLife SE (gesture sensor) | Gesture *up* or *far* (= Mode) to *Web setup*, then gesture *left* or *right* |
@@ -457,7 +486,7 @@ Flash partition size settings are already configured in the following files.
 | filename | environment | flash size | app part size | data part size |
 | --- | --- | --- | --- | --- |
 | `partition_4MB.csv` | EleksTube, EleksTube_Gen2, SI_HAI, Xunfeng, NovelLife, PunkCyber, MarvelTubesMini, DEsign | 4.0 MB | 1.2 MB | 2.8 MB |
-| `partition_8MB.csv` | IPSTube, IPSTube_Gen3 | 8.0 MB | 1.2 MB | 6.8 MB |
+| `partition_8MB.csv` | IPSTube, IPSTube_Gen3, BeFunS | 8.0 MB | 1.2 MB | 6.8 MB |
 | `partition_16MB.csv` | MarvelTubes, MarvelTubes Gen2 | 16.0 MB | 2.0 MB | 13.3 MB |
 
 No OTA partition, one app partition, one data partition as LittleFS to store the images of the clock faces.
@@ -606,7 +635,7 @@ Most clocks will go into to the download mode automatically, when PlatformIO is 
 
 #### 5.4.1 Step 1 - Compile the code and upload the firmware file (to the app partition)
 
-Compile the code via the "Build" command of PlatformIO extension for the clock environment you are using (e.g., EleksTube, EleksTube_Gen2, NovelLife, SI\_HAI, PunkCyber, IPSTube, IPSTube_Gen3, MarvelTubes, MarvelTubes_Gen2, MarvelTubesMini or DEsign) and upload the code via the "Upload" command in the matching environment for your clock.
+Compile the code via the "Build" command of PlatformIO extension for the clock environment you are using (e.g., EleksTube, EleksTube_Gen2, NovelLife, SI\_HAI, PunkCyber, IPSTube, IPSTube_Gen3, MarvelTubes, MarvelTubes_Gen2, MarvelTubesMini, DEsign or BeFunS) and upload the code via the "Upload" command in the matching environment for your clock.
 
 ![PlatformIO Build](/docs/ImagesMD/PlatformIOBuild.png)
 
@@ -690,7 +719,7 @@ Second, it parses the currently selected partition CSV to discover the offsets, 
 
 #### 5.5.1.2 Clock face image resizing (`script_prepare_mini_clockfaces.py`)
 
-This pre-build script is automatically executed by PlatformIO before compiling for clock environments that use 80×160 px displays (currently **MarvelTubes Mini** and **D'Esign**). It converts the clock face images in the `data` directory from the standard 135×240 px format used by full-size clocks to the 80×160 px target resolution of the smaller displays.
+This pre-build script is automatically executed by PlatformIO before compiling for clock environments that use 80×160 px displays (currently **MarvelTubes Mini**, **D'Esign** and **BeFunS HG6**). It converts the clock face images in the `data` directory from the standard 135×240 px format used by full-size clocks to the 80×160 px target resolution of the smaller displays.
 
 **How it works:**
 
