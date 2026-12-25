@@ -140,6 +140,54 @@ uint32_t RtcGet()
 void RtcSet(uint32_t tt)
 {
 }
+#elif defined(HARDWARE_NEXTUBE_CLOCK) // PCF8563 RTC chip
+#include <RTClib.h>
+
+RTC_PCF8563 RTC;
+
+void RtcBegin()
+{
+  Wire.begin(RTC_SDA_PIN, RTC_SCL_PIN);
+  if (!RTC.begin())
+  {
+    Serial.println("No PCF8563 RTC found!");
+    return;
+  }
+  // The PCF8563 starts with CLKOUT enabled (32.768 kHz square wave); not needed, so switch it off.
+  RTC.writeSqwPinMode(PCF8563_SquareWaveOFF);
+  if (RTC.lostPower())
+  {
+    Serial.println("PCF8563 RTC reports power was lost! Setting time to default value.");
+    RTC.adjust(DateTime(2023, 1, 1, 0, 0, 0));
+  }
+  if (!RTC.isrunning())
+  {
+    Serial.println("PCF8563 RTC was not running, starting now");
+    RTC.start();
+  }
+#ifdef DEBUG_OUTPUT_RTC
+  Serial.println("DEBUG_OUTPUT_RTC: PCF8563 RTC initialized!");
+#endif
+}
+
+uint32_t RtcGet()
+{
+  uint32_t returnvalue = RTC.now().unixtime();
+#ifdef DEBUG_OUTPUT_RTC
+  Serial.print("DEBUG_OUTPUT_RTC: PCF8563 RTC now.unixtime() returned: ");
+  Serial.println(returnvalue);
+#endif
+  return returnvalue;
+}
+
+void RtcSet(uint32_t tt)
+{
+#ifdef DEBUG_OUTPUT_RTC
+  Serial.print("DEBUG_OUTPUT_RTC: Setting PCF8563 RTC to: ");
+  Serial.println(tt);
+#endif
+  RTC.adjust(DateTime(tt));
+}
 #else // For EleksTube and all other clocks with DS3231 RTC chip or DS1307/PCF8523.
 #include <RTClib.h>
 

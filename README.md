@@ -46,6 +46,8 @@
 
   * PCB marking "F-V2024-V6.2", small 80×160 displays
 
+* **Rotrics Nextube Clock**
+
 ##### Notes
 
 * **EleksTube IPS Clock** is the original model created by the inventor in 2021. There are now many similar designs and clones on the market with varying hardware modifications.
@@ -80,6 +82,8 @@ MarvelTubes Gen2 ![MarvelTubes Gen2 clock](/docs/ImagesMD/MarvelTubes_Gen2_clock
 MarvelTubes Mini ![MarvelTubes Mini clock](/docs/ImagesMD/MarvelTubesMini_clock_PCB.jpg)
 D'Esign Clock ![D-Esign clock](/docs/ImagesMD/D-Esign_PCB.jpg)
 BeFunS HG6 Clock ![BeFunS HG6 clock](/docs/ImagesMD/BeFunS_HG6_PCB.jpg)
+
+Rotrics Nextube Clock ![Rotrics Nextube clock](/docs/ImagesMD/Nextube_clock_PCB.jpg)
 
 For detailed pictures for most of the clocks see the `docs` subdirectory.
 
@@ -254,27 +258,23 @@ Note: See "Known problems/Limitations" for more info.
 
 #### 3.2.6 BeFunS HG6 Clock
 
-* Small tube clock (PCB marking "F-V2024-V6.2") with 6× **ST7735 80×160 px** IPS TFT displays and one WS2812 RGB LED on each display module.
+* Small 80×160 px displays, clock faces are automatically rescaled during the build.
 
-* Uses an **ESP32-D0WD V3** chip with 8 MB flash and 8 MB PSRAM (the PSRAM is not used by this firmware). USB connection via a CH340C with auto-reset, so no buttons are needed for flashing.
+* Three buttons, no Power button.
 
-* Three buttons (Left, Mode, Right), no Power button.
+* No hardware dimming (backlight is hard-wired), the displays are dimmed in software.
 
-* **XL1307** RTC (DS1307 compatible) with a CR1220 backup battery.
+* Uses a dedicated PlatformIO environment (`BeFunS`) with the `partition_8MB.csv` layout and the custom board definition `esp32devbefuns` found in `boards/`.
 
-* Chip select lines are directly connected GPIOs (no shift register).
+#### 3.2.7 Rotrics Nextube Clock
 
-* The display backlight is hard-wired (no transistor), so there is no hardware dimming: the displays are dimmed in software.
+* Small 80×160 px displays, clock faces are automatically rescaled during the build.
 
-* Buzzer on GPIO19, driven directly by the GPIO (not used).
+* **No physical buttons** — three capacitive touch pads with a special touch menu (see section 6.9).
 
-* Clock face images are automatically rescaled to 80×160 px during the build process by a pre-build script (`script_prepare_mini_clockfaces.py`).
+* Hardware PWM dimming for the displays.
 
-* Uses a dedicated PlatformIO environment (`BeFunS`) with the `partition_8MB.csv` layout and the standard `esp32dev` board (8 MB flash, DIO, 40 MHz set in `platformio.ini`).
-
-* The original firmware calls itself "Smart Weather clock" and only accepts update files with "HG6" in the name. Make a backup before flashing (see below).
-
-* Pictures and the pin assignment: [docs/Hardware BeFunS HG6](/docs/Hardware%20BeFunS%20HG6/Clock%20Components.md)
+* Uses a dedicated PlatformIO environment (`Nextube`) with the `partition_16MB.csv` layout and the custom board definition `esp32devnextube` found in `boards/`.
 
 ## 4\. Quick Start - Backup and Pre-Build firmware images
 
@@ -320,7 +320,7 @@ To read from (or write to) the clock, it needs to be in the "download mode". Mos
 
 * Open Device Manager and find out which virtual COM port represents your clock.
 
-* Modify the backup script that matches your flash size (e.g. `_ESP32 save flash 4MB.cmd`, `_ESP32 save flash 8MB.cmd` for IPSTubes or `_ESP32 save flash 16MB.cmd` for MarvelTubes and MarvelTubes Gen2) with your COM port number.
+* Modify the backup script that matches your flash size (e.g. `_ESP32 save flash 4MB.cmd`, `_ESP32 save flash 8MB.cmd` for IPSTubes and the BeFunS HG6 or `_ESP32 save flash 16MB.cmd` for MarvelTubes, MarvelTubes Gen2 and Nextube) with your COM port number.
 
 * Run the CMD file.
 
@@ -376,6 +376,7 @@ Open the clock menu, go to the last menu item *Web setup* and start it:
 | Clocks with four buttons, BeFunS HG6 (three buttons) | Go to *Web setup* with the Mode button, then press Left or Right (`+/-=start`) |
 | IPSTube (one button) | Short presses to *Web setup*, then hold the button (`Hold=start`) |
 | D'Esign (touch rings) | Long press right to *Web setup*, then tap left or right |
+| Nextube (touch pads) | Short taps on the left pad to *Web setup*, then tap the middle or right pad |
 | NovelLife SE (gesture sensor) | Gesture *up* or *far* (= Mode) to *Web setup*, then gesture *left* or *right* |
 
 The setup network started from the menu closes after 10 minutes. On the IPSTube the button is GPIO0 (BOOT): holding it while plugging in the power starts the download mode instead of the clock.
@@ -387,7 +388,7 @@ In addition to the normal entities (see "Home Assistant integration"), the web s
 #### 4.4.4 Notes
 
 * Home Assistant (MQTT discovery) only; WPS, the generic/SmartNest MQTT mode and TLS need the classic build (without `-D WEB_SETUP_PORTAL`).
-* All clocks: same setup page and Home Assistant settings (the LED strip option only appears on the IPSTube; 80x160 displays use a smaller font). Tested on the ESP32-S3 IPSTube; the other clocks are build tested only - feedback is welcome.
+* All clocks: same setup page and Home Assistant settings (the LED strip option only appears on the IPSTube; 80x160 displays use a smaller font). Tested on the ESP32-S3 IPSTube and the Nextube; the other clocks are build tested only - feedback is welcome.
 * The setup page is one gzip compressed page (~1 KB) served by the WebServer and DNSServer libraries of the ESP32 Arduino core. To change it, edit `tools/setup_page/setup_page.html` and run `python tools/setup_page/make_setup_page.py`.
 
 ### 4.5 Restore backup
@@ -480,6 +481,8 @@ Some clocks use a custom board definition from the `boards` folder:
 | `MarvelTubes` | `esp32devs2marveltubes` | ESP32-S2, 16MB flash |
 | `MarvelTubes_Gen2` | `esp32devmarveltubesgen2` | ESP32, 16MB flash |
 | `MarvelTubesMini` | `esp32devc3minimarveltubesmini` | ESP32-C3 |
+| `BeFunS` | `esp32devbefuns` | ESP32, 8MB flash |
+| `Nextube` | `esp32devnextube` | ESP32, 16MB flash |
 
 #### Partition sizes
 
@@ -489,7 +492,7 @@ Flash partition size settings are already configured in the following files.
 | --- | --- | --- | --- | --- |
 | `partition_4MB.csv` | EleksTube, EleksTube_Gen2, SI_HAI, Xunfeng, NovelLife, PunkCyber, MarvelTubesMini, DEsign | 4.0 MB | 1.2 MB | 2.8 MB |
 | `partition_8MB.csv` | IPSTube, IPSTube_Gen3, BeFunS | 8.0 MB | 1.2 MB | 6.8 MB |
-| `partition_16MB.csv` | MarvelTubes, MarvelTubes Gen2 | 16.0 MB | 2.0 MB | 13.3 MB |
+| `partition_16MB.csv` | MarvelTubes, MarvelTubes Gen2, Nextube | 16.0 MB | 2.0 MB | 13.3 MB |
 
 No OTA partition, one app partition, one data partition as LittleFS to store the images of the clock faces.
 
@@ -637,7 +640,7 @@ Most clocks will go into to the download mode automatically, when PlatformIO is 
 
 #### 5.4.1 Step 1 - Compile the code and upload the firmware file (to the app partition)
 
-Compile the code via the "Build" command of PlatformIO extension for the clock environment you are using (e.g., EleksTube, EleksTube_Gen2, NovelLife, SI\_HAI, PunkCyber, IPSTube, IPSTube_Gen3, MarvelTubes, MarvelTubes_Gen2, MarvelTubesMini, DEsign or BeFunS) and upload the code via the "Upload" command in the matching environment for your clock.
+Compile the code via the "Build" command of PlatformIO extension for the clock environment you are using (e.g., EleksTube, EleksTube_Gen2, NovelLife, SI\_HAI, PunkCyber, IPSTube, IPSTube_Gen3, MarvelTubes, MarvelTubes_Gen2, MarvelTubesMini, DEsign, BeFunS or Nextube) and upload the code via the "Upload" command in the matching environment for your clock.
 
 ![PlatformIO Build](/docs/ImagesMD/PlatformIOBuild.png)
 
@@ -721,7 +724,7 @@ Second, it parses the currently selected partition CSV to discover the offsets, 
 
 #### 5.5.1.2 Clock face image resizing (`script_prepare_mini_clockfaces.py`)
 
-This pre-build script is automatically executed by PlatformIO before compiling for clock environments that use 80×160 px displays (currently **MarvelTubes Mini**, **D'Esign** and **BeFunS HG6**). It converts the clock face images in the `data` directory from the standard 135×240 px format used by full-size clocks to the 80×160 px target resolution of the smaller displays.
+This pre-build script is automatically executed by PlatformIO before compiling for clock environments that use 80×160 px displays (currently **MarvelTubes Mini**, **D'Esign**, **BeFunS HG6** and **Nextube**). It converts the clock face images in the `data` directory from the standard 135×240 px format used by full-size clocks to the 80×160 px target resolution of the smaller displays.
 
 **How it works:**
 
@@ -1297,6 +1300,26 @@ Because there are only two inputs, the menu works differently from clocks with f
 * The menu opens on **release** of a short tap, not on press. This is intentional: it allows a LEFT long press (which fires after 500 ms, before any release event) to toggle display power without the menu ever opening. A long press releases via a distinct `up_long_edge` signal — not the `up_edge` that wakes the menu — so the two gestures never interfere.
 * Because there is no dedicated Power button, the display power is toggled via a **LEFT long press while idle** (same gesture as exiting the menu, but triggered when the menu is already closed).
 * If the touch rings react too sensitively or not at all, the threshold value `TOUCH_THRESHOLD` (default `25`) can be adjusted in `GLOBAL_DEFINES.h`. The idle reading is roughly 38–51 counts; a touched ring typically reads 4–8 counts.
+
+##### 6.9 Nextube clock: Three-pad touch menu operation
+
+The Nextube clock has **no physical buttons**, but three capacitive touch pads on the top of the housing. It uses the same touch menu as the D'Esign clock (see above), with an additional pad for the menu:
+
+| Gesture | Action |
+| --- | --- |
+| Any short tap **release** (while clock is idle) | Opens the menu and jumps to the first menu item |
+| **LEFT** pad (menu) short tap | Advances to the next menu item |
+| **MIDDLE** pad (minus) short tap | Decrements / changes the current value one step to the left |
+| **RIGHT** pad (plus) short tap | Increments / changes the current value one step to the right |
+| **RIGHT** pad long press (≥ 500 ms) | Advances to the next menu item |
+| **MIDDLE** pad long press (≥ 500 ms) while **in menu** | Exits the menu and returns to normal clock display |
+| **MIDDLE** pad long press (≥ 500 ms) while **idle** | Toggles displays and backlight on/off |
+| No interaction for a few seconds | Menu times out and closes automatically |
+
+**Tips**:
+
+* Do not touch the pads while the clock starts: the idle value of each pad is measured at start-up.
+* If the pads react too sensitively or not at all, adjust `TOUCH_THRESHOLD_PERCENT` (default `80`) in `GLOBAL_DEFINES.h`. A pad counts as touched when its reading drops below this percentage of the idle value.
 
 ## 7\. Development Process/History
 

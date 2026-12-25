@@ -140,6 +140,15 @@ const int lcdEnablePins[NUM_DIGITS] = {GPIO_NUM_33, GPIO_NUM_27, GPIO_NUM_14, GP
 const int numLCDs = NUM_DIGITS;
 #endif
 
+#ifdef HARDWARE_NEXTUBE_CLOCK
+// Direct CS GPIO lines (order: seconds ones, seconds tens, minutes ones, minutes tens, hours ones, hours tens)
+// GPIO 18 = LCD6 = Seconds Ones (rightmost)    GPIO  5 = LCD5 = Seconds Tens
+// GPIO  0 = LCD4 = Minutes Ones                GPIO 21 = LCD3 = Minutes Tens
+// GPIO 26 = LCD2 = Hours Ones                  GPIO 33 = LCD1 = Hours Tens (leftmost)
+const int lcdEnablePins[NUM_DIGITS] = {GPIO_NUM_18, GPIO_NUM_5, GPIO_NUM_0, GPIO_NUM_21, GPIO_NUM_26, GPIO_NUM_33};
+const int numLCDs = NUM_DIGITS;
+#endif
+
 void ChipSelect::begin()
 {
 #ifndef CS_DIRECT_GPIO

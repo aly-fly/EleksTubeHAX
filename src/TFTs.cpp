@@ -63,7 +63,7 @@ void TFTs::reinit()
 #endif
     InvalidateImageInBuffer(); // Signal, that the image in the buffer is invalid and needs to be reloaded and refilled
     init();                    // Initialize the super class (again).
-#if defined(HARDWARE_MARVELTUBES_CLOCK) || defined(HARDWARE_BEFUNS_CLOCK)
+#if defined(HARDWARE_MARVELTUBES_CLOCK) || defined(HARDWARE_BEFUNS_CLOCK) || defined(HARDWARE_NEXTUBE_CLOCK)
     chip_select.reclaimPins(); // regain control of per-digit CS pins after TFT_eSPI::init()
     chip_select.setAll();      // After regain control, start with all displays selected again
 #endif

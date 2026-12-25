@@ -204,6 +204,7 @@ jobs:
           | `MarvelTubesMini` | MarvelTubes Mini (ESP32-C3, small displays) |
           | `DEsign` | D'Esign clock (small displays) |
           | `BeFunS` | BeFunS HG6 (ESP32, 8MB, small displays) |
+          | `Nextube` | Rotrics Nextube (ESP32, 16MB, small displays) |
 
           ### ⚠️ Pre-built firmware limitations
 
@@ -230,7 +231,7 @@ jobs:
           Save your original firmware using the script that matches your device:
           - `_ESP32 save flash 4MB.cmd` — most clocks
           - `_ESP32 save flash 8MB.cmd` — IPSTube
-          - `_ESP32 save flash 16MB.cmd` — MarvelTubes, MarvelTubes Gen2
+          - `_ESP32 save flash 16MB.cmd` — MarvelTubes, MarvelTubes Gen2, Nextube
 
           Change the COM port number to match your clock, run the script, then rename and store `backup1.bin` safely.
 

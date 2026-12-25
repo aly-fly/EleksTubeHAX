@@ -83,12 +83,29 @@ private:
   uint32_t millis_at_last_loop;
   state button_state;
 
+#ifdef TOUCH_THRESHOLD_PERCENT
+  // Idle level of the touch pad, measured in begin() and slowly tracked while the pad is not touched.
+  uint32_t touch_baseline = 0;
+  void calibrateTouch();
+#endif
+
   bool isValidPin() const { return bpin != 0xFF; }
   bool isButtonDown()
   {
     if (!isValidPin())
       return false;
-#ifdef CAPACITIVE_TOUCH_BUTTONS
+#if defined(CAPACITIVE_TOUCH_BUTTONS) && defined(TOUCH_THRESHOLD_PERCENT)
+    uint32_t value = touchRead(bpin);
+    if (touch_baseline == 0)
+      return false; // not calibrated (pad not readable)
+    bool touched = value < (touch_baseline * TOUCH_THRESHOLD_PERCENT / 100);
+    if (!touched)
+    {
+      // Follow slow drifts (temperature, humidity) of the idle level: baseline += (value - baseline) / 64
+      touch_baseline = touch_baseline - (touch_baseline / 64) + (value / 64);
+    }
+    return touched;
+#elif defined(CAPACITIVE_TOUCH_BUTTONS)
     return (touchRead(bpin) < TOUCH_THRESHOLD);
 #else
     return (digitalRead(bpin) == active_state);
