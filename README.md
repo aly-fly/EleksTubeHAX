@@ -258,54 +258,23 @@ Note: See "Known problems/Limitations" for more info.
 
 #### 3.2.6 BeFunS HG6 Clock
 
-* Small tube clock (PCB marking "F-V2024-V6.2") with 6× **ST7735 80×160 px** IPS TFT displays and one WS2812 RGB LED on each display module.
+* Small 80×160 px displays, clock faces are automatically rescaled during the build.
 
-* Uses an **ESP32-D0WD V3** chip with 8 MB flash and 8 MB PSRAM (the PSRAM is not used by this firmware). USB connection via a CH340C with auto-reset, so no buttons are needed for flashing.
+* Three buttons, no Power button.
 
-* Three buttons (Left, Mode, Right), no Power button.
+* No hardware dimming (backlight is hard-wired), the displays are dimmed in software.
 
-* **XL1307** RTC (DS1307 compatible) with a CR1220 backup battery.
-
-* Chip select lines are directly connected GPIOs (no shift register).
-
-* The display backlight is hard-wired (no transistor), so there is no hardware dimming: the displays are dimmed in software.
-
-* Buzzer on GPIO19, driven directly by the GPIO (not used).
-
-* Clock face images are automatically rescaled to 80×160 px during the build process by a pre-build script (`script_prepare_mini_clockfaces.py`).
-
-* Uses a dedicated PlatformIO environment (`BeFunS`) with the `partition_8MB.csv` layout and the standard `esp32dev` board (8 MB flash, DIO, 40 MHz set in `platformio.ini`).
-
-* The original firmware calls itself "Smart Weather clock" and only accepts update files with "HG6" in the name. Make a backup before flashing (see below).
-
-* Pictures and the pin assignment: [docs/Hardware BeFunS HG6](/docs/Hardware%20BeFunS%20HG6/Clock%20Components.md)
+* Uses a dedicated PlatformIO environment (`BeFunS`) with the `partition_8MB.csv` layout and the custom board definition `esp32devbefuns` found in `boards/`.
 
 #### 3.2.7 Rotrics Nextube Clock
 
-* Clock by Rotrics with an **ESP32-WROVER-E** module (16 MB flash, 8 MB PSRAM - the PSRAM is not used) and 6× **ST7735 80×160 px** IPS TFT displays.
+* Small 80×160 px displays, clock faces are automatically rescaled during the build.
 
-* Pinout taken from the open source [Nextube-Remaster](https://github.com/MrToast99/Nextube-Remaster) firmware (HW Rev 1.31).
+* **No physical buttons** — three capacitive touch pads with a special touch menu (see section 6.9).
 
-* Chip select lines are direct GPIOs, the displays share one backlight line (GPIO19, active low) used for hardware PWM dimming.
+* Hardware PWM dimming for the displays.
 
-* **No physical buttons** — three capacitive touch pads. A pad counts as touched when its value drops below 80 % of the idle value measured at start-up, so do not touch the pads while the clock starts.
-
-* Touch pads from left to right: **menu**, **minus**, **plus**.
-
-  * A short tap on any pad opens the menu.
-  * Left pad (menu): next menu item.
-  * Middle pad (minus): short tap = decrease the value; long press = exit the menu, or toggle the displays on/off when the menu is closed.
-  * Right pad (plus): short tap = increase the value; long press = next menu item.
-
-* PCF8563 RTC on I2C (SDA GPIO23, SCL GPIO22).
-
-* Speaker, microphone and the optional SHT30 sensor are not used.
-
-* Clock face images are automatically rescaled to 80×160 px during the build process by a pre-build script (`script_prepare_mini_clockfaces.py`).
-
-* Uses a dedicated PlatformIO environment (`Nextube`) with the `partition_16MB.csv` layout and the custom board definition `esp32devnextube` (16 MB flash, DIO, 40 MHz) found in `boards/`.
-
-* Pictures, component list and GPIO assignment: see [docs/Hardware Nextube](</docs/Hardware Nextube/Clock Components.md>). Touch menu: see section 6.9.
+* Uses a dedicated PlatformIO environment (`Nextube`) with the `partition_16MB.csv` layout and the custom board definition `esp32devnextube` found in `boards/`.
 
 ## 4\. Quick Start - Backup and Pre-Build firmware images
 
@@ -512,6 +481,7 @@ Some clocks use a custom board definition from the `boards` folder:
 | `MarvelTubes` | `esp32devs2marveltubes` | ESP32-S2, 16MB flash |
 | `MarvelTubes_Gen2` | `esp32devmarveltubesgen2` | ESP32, 16MB flash |
 | `MarvelTubesMini` | `esp32devc3minimarveltubesmini` | ESP32-C3 |
+| `BeFunS` | `esp32devbefuns` | ESP32, 8MB flash |
 | `Nextube` | `esp32devnextube` | ESP32, 16MB flash |
 
 #### Partition sizes
